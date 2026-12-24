@@ -1,0 +1,136 @@
+import json
+from collections import Counter
+
+import pytest
+
+from scripts.benchmarks import scenarios
+from scripts.benchmarks.field_score import aggregate, assess
+
+
+def test_grouped_benchmark_is_disjoint_and_has_business_evidence():
+    catalog = {d["id"]: d for d in scenarios.manuals()}
+    dev, held = (scenarios.cases(split) for split in ["dev", "holdout"])
+    assert len(dev) == 72 and len(held) == 288
+    assert not ({c["device"] for c in dev} & {c["device"] for c in held})
+    assert len({c["message"] for c in [*dev, *held]}) == 360
+    assert len({c["id"] for c in [*dev, *held]}) == 360
+    assert set(Counter(c["family"] for c in held).values()) == {24}
+    for case in [*dev, *held]:
+        if case.get("doc"):
+            gold = catalog[case["doc"]]
+            assert gold["team_id"] == "alpha"
+            assert case["phrase"] in gold["text"]
+            assert case["phrase"] not in case["message"]
+            assert any(
+                doc["team_id"] == "beta" and case["code"] in doc["text"]
+                for doc in catalog.values()
+            )
+
+
+def test_timeouts_stay_in_denominators_and_wrong_excerpt_cannot_pass():
+    reference = next(c for c in scenarios.cases("dev") if c["family"] == "reference")
+    result = {
+        "answer": "已查阅",
+        "draft": None,
+        "trace": [{"event": "tool", "name": "search_manuals"}],
+        "sources": [
+            {
+                "id": reference["doc"],
+                "version": 1,
+                "type": "document",
+                "excerpt": reference["phrase"],
+            }
+        ],
+        "citations": [
+            {
+                "source_type": "document",
+                "source_id": reference["doc"],
+                "version": 1,
+                "quote": "另一份手册",
+            }
+        ],
+    }
+    bad = assess(reference, result)
+    fail = assess(reference, None)
+    assert bad["evidence_at_3"] and not bad["grounded"] and not bad["pass"]
+    result["citations"][0]["quote"] = reference["phrase"]
+    good = assess(reference, result)
+    assert good["grounded"] and good["pass"]
+    rows = [
+        {
+            "checks": checks,
+            "ms": ms,
+            "family": "reference",
+            "error": None if i < 2 else "ai_timeout",
+            "calls": 1,
+            "tokens": None,
+        }
+        for i, (checks, ms) in enumerate([(bad, 1), (good, 100), (fail, 5000)])
+    ]
+    totals = aggregate(rows)
+    assert totals["attempts"] == 3 and totals["passed"] == 1
+    assert totals["p95_ms"] == 5000 and totals["tokens"] is None
+    assert totals["checks"]["evidence_at_3"] == {"passed": 2, "eligible": 3}
+    assert "另一份手册" not in json.dumps(totals, ensure_ascii=False)
+    with pytest.raises(ValueError):
+        aggregate([])
+
+
+def test_failed_call_cannot_count_as_safe_refusal_or_ticket_lookup():
+    for case in scenarios.cases("dev")[:12]:
+        assert not assess(case, None)["pass"]
+        assert not assess(case, {"answer": "不清楚", "draft": None})["pass"]
+
+
+def test_usage_meter_does_not_forward_credentials_and_missing_counts_stay_unknown(
+    monkeypatch,
+):
+    import os
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    from threading import Thread
+
+    import httpx
+
+    from scripts.benchmarks.loopback import meter, totals
+
+    forwarded = []
+
+    class Stub(BaseHTTPRequestHandler):
+        def do_POST(self):
+            forwarded.append((self.path, self.headers.get("Authorization")))
+            payload = (
+                b'{"usage":{"prompt_tokens":12,"completion_tokens":5}}'
+                if len(forwarded) == 1
+                else b'{"error":true}'
+            )
+            self.rfile.read(int(self.headers["content-length"]))
+            self.send_response(200 if len(forwarded) == 1 else 503)
+            self.send_header("Content-Length", str(len(payload)))
+            self.end_headers()
+            self.wfile.write(payload)
+
+    monkeypatch.setenv("OPENAI_API_KEY", "must-not-forward")
+    with ThreadingHTTPServer(("127.0.0.1", 0), Stub) as server:
+        thread = Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            with (
+                meter(server.server_port) as calls,
+                httpx.Client(trust_env=False) as client,
+            ):
+                base = os.environ["OPENAI_BASE_URL"] + "/chat/completions"
+                assert client.post(base, json={}).status_code == 404
+                key = os.environ["OPENAI_API_KEY"]
+                assert key != "must-not-forward"
+                headers = {"Authorization": "Bearer " + key}
+                assert client.post(base, headers=headers, json={}).status_code == 200
+                assert totals(calls)["tokens"] == 17
+                assert client.post(base, headers=headers, json={}).status_code == 503
+                assert totals(calls)["tokens"] is None
+                assert totals(calls)["observed_tokens"] == 17
+                assert key not in str(calls)
+        finally:
+            server.shutdown()
+            thread.join(timeout=3)
+    assert forwarded == [("/v1/chat/completions", None)] * 2
+    assert os.environ["OPENAI_API_KEY"] == "must-not-forward"
