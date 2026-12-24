@@ -175,16 +175,17 @@ run(async (browser, url) => {
   const input = "三楼培训厅 A100 的网络突然断开，错误 E121。";
   await p.getByLabel("故障描述").fill(input);
   const attempts = [];
-  let saved;
+  let lostDraft;
   await p.route("**/ai/draft", async (route) => {
     attempts.push(route.request().headers()["idempotency-key"]);
     const r = await route.fetch();
-    saved = (await r.json()).draft;
+    lostDraft = (await r.json()).draft;
     await route.abort("failed");
   });
   await button(p, "生成草稿 ↗").click();
   await waitText(p, "起草结果待核对");
-  assert(saved.id && attempts[0]);
+  await shot(p, "desk-draft-interrupted");
+  assert(lostDraft.id && attempts[0]);
   const storage = await p.evaluate(() => JSON.stringify(sessionStorage));
   assert(storage.includes(attempts[0]) && !storage.includes("培训厅"));
   await p.reload();
@@ -207,6 +208,7 @@ run(async (browser, url) => {
   );
   await p.unroute("**/ai/draft");
   // Losing the request before it reaches the server must not manufacture a draft.
+  p.once("dialog", (dialog) => void dialog.accept());
   await button(p, "新建草稿").click();
   await p.getByLabel("故障描述").fill(input);
   await p.route("**/ai/draft", async (route) => {
