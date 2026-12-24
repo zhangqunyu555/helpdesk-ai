@@ -68,3 +68,26 @@ def test_provider_only_forwards_to_explicit_non_privileged_loopback_port(
 ):
     with pytest.raises(ValueError), provider(tmp_path, port=value):
         pytest.fail("Unexpected model target")
+
+
+@pytest.mark.parametrize("script", ["cluster_eval.py", "draft_replay.py"])
+def test_cannot_select_two_archived_applications_for_one_measurement(tmp_path, script):
+    import subprocess
+    import sys
+
+    path = Path(__file__).resolve().parents[1] / "scripts" / script
+    result = subprocess.run(
+        [
+            sys.executable,
+            str(path),
+            "--before",
+            "--after",
+            "--output",
+            str(tmp_path / "attempt"),
+        ],
+        check=False,
+        capture_output=True,
+        text=True,
+    )
+    assert result.returncode == 2 and "not allowed with argument" in result.stderr
+    assert not (tmp_path / "attempt").exists()

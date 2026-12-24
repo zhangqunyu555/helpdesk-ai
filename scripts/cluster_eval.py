@@ -2,6 +2,7 @@
 
 import argparse
 import asyncio
+import hashlib
 import json
 import os
 import secrets
@@ -25,6 +26,7 @@ from sqlalchemy.engine import make_url
 
 # Same planner, before distributed generation leases.
 PRE_LEASES = "f040b18474c518918cc9cf65d07741bd86bf0a54"
+POST_LEASES = "8bde8a4c972f6d12f898bbde619b5bb1fa199990"
 USERS = [f"visitor{i}" for i in range(8)]
 SERVE = """
 import socket, sys, uvicorn
@@ -74,8 +76,9 @@ def instances(root, folder, urls, tls):
             conn.execute(
                 text("CREATE USER 'desk'@'%' IDENTIFIED BY :secret"), {"secret": key}
             )
-            conn.exec_driver_sql(
-                "GRANT SELECT, INSERT, UPDATE ON helpdesk_test.* TO 'desk'@'%'"
+            # Compile the literal host wildcard for the current DBAPI paramstyle.
+            conn.execute(
+                text("GRANT SELECT, INSERT, UPDATE ON helpdesk_test.* TO 'desk'@'%'")
             )
     finally:
         admin.dispose()
@@ -389,13 +392,21 @@ async def run_load(origins, password, db, service, rounds):
         return summary, {"generations": records, "searches": independent}
 
 
+def pinned_apps(cli, before, after):
+    pair = cli.add_mutually_exclusive_group()
+    for option, revision in (("--before", before), ("--after", after)):
+        pair.add_argument(
+            option,
+            action="store_const",
+            dest="revision",
+            const=revision,
+            help=f"Use the pinned application {revision[:8]} instead of the local checkout",
+        )
+
+
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument(
-        "--before",
-        action="store_true",
-        help="Archive the pinned build before shared admission",
-    )
+    pinned_apps(cli, PRE_LEASES, POST_LEASES)
     cli.add_argument(
         "--port",
         type=int,
@@ -409,14 +420,13 @@ def main():
         cli.error("Provide a loopback port above 1023 and a model tag")
     opts.output.mkdir(parents=True, exist_ok=False)
     revision = (
-        PRE_LEASES
-        if opts.before
-        else subprocess.check_output(
+        opts.revision
+        or subprocess.check_output(
             ["git", "rev-parse", "HEAD"], text=True, cwd=ROOT
         ).strip()
     )
     with (
-        project(opts.before, revision=PRE_LEASES) as source,
+        project(bool(opts.revision), revision=revision) as source,
         dependencies() as urls,
         tempfile.TemporaryDirectory(prefix="cluster-drill-") as folder,
         provider(folder, port=opts.port) as (tls, service),
@@ -425,6 +435,17 @@ def main():
         report, raw = asyncio.run(run_load(origins, password, db, service, opts.rounds))
     report.update(
         revision=revision,
+        harness={
+            name: hashlib.sha256((ROOT / "scripts" / name).read_bytes()).hexdigest()
+            for name in (
+                "cluster_eval.py",
+                "local_provider.py",
+                "integration.py",
+                "benchmark.py",
+                "resilience.py",
+                "benchmarks/load.py",
+            )
+        },
         synthetic=True,
         mode="local-model" if opts.port else "scripted",
         model=opts.tag if opts.port else None,

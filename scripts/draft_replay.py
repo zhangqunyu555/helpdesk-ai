@@ -18,6 +18,7 @@ sys.path.insert(0, str(ROOT))
 from scripts.benchmarks.load import stats
 
 BEFORE = "7ff8ca2b918547ecc4b0b9993ce482514aad2210"
+AFTER = "5e5f9547a633f3f0e9e4b9428eb64e133780f59a"
 MODES = ("repeat", "overlap")
 
 
@@ -177,12 +178,12 @@ def validate(rows, summary):
 
 def main():
     from benchmark import project
-    from cluster_eval import instances
+    from cluster_eval import instances, pinned_apps
     from integration import dependencies
     from local_provider import provider
 
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument("--before", action="store_true")
+    pinned_apps(cli, BEFORE, AFTER)
     cli.add_argument("--port", type=int, help="Optional trusted local model port")
     cli.add_argument("--tag", help="Short model identifier without credentials")
     cli.add_argument("--output", type=Path, required=True)
@@ -191,7 +192,7 @@ def main():
         cli.error("Expected a loopback model port above 1023 and a model tag")
     args.output.mkdir(exist_ok=False, parents=True)
     with (
-        project(args.before, revision=BEFORE) as source,
+        project(bool(args.revision), revision=args.revision) as source,
         dependencies() as urls,
         tempfile.TemporaryDirectory(prefix="desk-replay-") as tmp,
         provider(tmp, port=args.port) as (tls, service),
@@ -226,9 +227,8 @@ def main():
                     "benchmark.py",
                 )
             },
-            "revision": BEFORE
-            if args.before
-            else subprocess.check_output(
+            "revision": args.revision
+            or subprocess.check_output(
                 ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True
             ).strip(),
         }
