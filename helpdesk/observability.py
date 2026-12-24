@@ -67,6 +67,27 @@ class Telemetry:
             ["kind"],
             registry=self.registry,
         )
+        self.snapshot_up = Gauge(
+            "helpdesk_import_snapshot_up",
+            "SQL snapshot available",
+            registry=self.registry,
+        )
+        self.job_total = Gauge(
+            "helpdesk_import_jobs",
+            "Jobs by current state",
+            ["status"],
+            registry=self.registry,
+        )
+        self.unpublished = Gauge(
+            "helpdesk_import_unpublished",
+            "Outbox records awaiting publication",
+            registry=self.registry,
+        )
+        self.oldest = Gauge(
+            "helpdesk_import_oldest_queued_seconds",
+            "Age of oldest queued job",
+            registry=self.registry,
+        )
         self.provider = TracerProvider(
             resource=Resource.create({"service.name": "helpdesk-agent"})
         )
@@ -146,7 +167,16 @@ class Telemetry:
                     ),
                 )
 
-    def render(self):
+    def render(self, backlog=None):
+        self.snapshot_up.set(0 if backlog is None else 1)
+        for status in ("queued", "failed"):
+            self.job_total.labels(status).set(
+                float("nan") if backlog is None else backlog[status]
+            )
+        self.unpublished.set(
+            float("nan") if backlog is None else backlog["unpublished"]
+        )
+        self.oldest.set(float("nan") if backlog is None else backlog["oldest"])
         return generate_latest(self.registry)
 
     def close(self):

@@ -161,3 +161,39 @@ def test_provision_and_rotate_password_invalidates_existing_token(
         assert c.get("/auth/me", headers=auth).status_code == 401
         assert login(one).status_code == 401
         assert login(two).status_code == 200
+
+
+def test_limits_chunked_json_before_schema_validation(tmp_path):
+    with TestClient(create_app(f"sqlite:///{tmp_path / 'size.db'}")) as c:
+        for body in (b"x" * 1100000, iter([b"{" * 600000, b"y" * 600000])):
+            r = c.post(
+                "/auth/login",
+                content=body,
+                headers={"Content-Type": "application/json"},
+            )
+            assert r.status_code == 413
+            assert r.headers["x-request-id"] and "BODY_TOO_LARGE" in r.text
+        assert c.get("/health").status_code == 200
+
+
+def test_backlog_metrics_track_pending_and_recovered_work_not_user_data(tmp_path):
+    from helpdesk.jobs import drain_local
+
+    app = create_app(f"sqlite:///{tmp_path / 'jobs.db'}")
+    with TestClient(app) as c:
+        user = app.state.store.authenticate("alpha-agent", "DemoPass123!")
+        item = app.state.store.submit_document(
+            user["id"], "private-name", "private-words"
+        )
+        metrics = c.get("/metrics").text
+        assert "helpdesk_import_snapshot_up 1.0" in metrics
+        assert 'helpdesk_import_jobs{status="queued"} 1.0' in metrics
+        assert "helpdesk_import_unpublished 1.0" in metrics
+        assert "helpdesk_import_oldest_queued_seconds" in metrics
+        for value in ("private-name", "private-words", item["id"], user["username"]):
+            assert value not in metrics
+        drain_local(app.state.store)
+        recovered = c.get("/metrics").text
+        assert 'helpdesk_import_jobs{status="queued"} 0.0' in recovered
+        assert "helpdesk_import_unpublished 0.0" in recovered
+        assert "helpdesk_import_oldest_queued_seconds 0.0" in recovered

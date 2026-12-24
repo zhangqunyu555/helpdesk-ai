@@ -28,8 +28,10 @@ from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy.exc import SQLAlchemyError
 
 from helpdesk.ai_service import SearchInput, generate_draft, search_references
+from helpdesk.body_limit import BodyLimit
 from helpdesk.config import Settings
 from helpdesk.graph_lab import GraphLab
+from helpdesk.jobs import backlog
 from helpdesk.observability import Telemetry
 from helpdesk.resources import (
     AdmissionGate,
@@ -164,6 +166,7 @@ def create_app(
     application.state.store = store
     application.state.resources = resources
     application.state.gate = gate
+    application.add_middleware(BodyLimit)
     application.middleware("http")(telemetry.middleware)
 
     @application.exception_handler(RequestValidationError)
@@ -423,7 +426,13 @@ def create_app(
                 raise HTTPException(
                     401, "UNAUTHENTICATED", headers={"WWW-Authenticate": "Bearer"}
                 )
-        return Response(telemetry.render(), media_type="text/plain; version=0.0.4")
+        try:
+            snapshot = backlog(store)
+        except SQLAlchemyError:
+            snapshot = None
+        return Response(
+            telemetry.render(snapshot), media_type="text/plain; version=0.0.4"
+        )
 
     @application.get("/runtime")
     def runtime(user: User):

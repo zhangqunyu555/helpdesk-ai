@@ -8,7 +8,7 @@ import json
 import time
 from datetime import UTC, datetime
 
-from sqlalchemy import insert, select, update
+from sqlalchemy import func, insert, select, update
 from sqlalchemy.orm import Session
 
 from helpdesk.store import document_heads, documents, jobs, outbox
@@ -19,6 +19,28 @@ MAX_ATTEMPTS = 3
 
 class ProcessingError(Exception):
     """A local transform failed; distinct from a database/connection failure."""
+
+
+def backlog(store):
+    """A scrape-time snapshot, bounded to operational aggregates."""
+    with Session(store.engine) as session:
+        snapshot = {"queued": 0, "failed": 0, "oldest": 0.0}
+        for status, count, created in session.execute(
+            select(jobs.c.status, func.count(), func.min(jobs.c.created_at))
+            .where(jobs.c.status.in_(["queued", "failed"]))
+            .group_by(jobs.c.status)
+        ):
+            snapshot[status] = count
+            if status == "queued":
+                snapshot["oldest"] = max(
+                    0.0, time.time() - datetime.fromisoformat(created).timestamp()
+                )
+        snapshot["unpublished"] = session.scalar(
+            select(func.count())
+            .select_from(outbox)
+            .where(outbox.c.published_at.is_(None))
+        )
+        return snapshot
 
 
 def pending_events(store, limit=20, now=None):
