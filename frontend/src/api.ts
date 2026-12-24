@@ -9,6 +9,7 @@ export type Ticket = {
   id: string;
   team_id: string;
   requester_id: string;
+  assignee_id: string | null;
   title: string;
   description: string;
   status: "open" | "in_progress" | "resolved";
@@ -73,14 +74,29 @@ export type Job = {
 };
 export type Info = {
   ai_mode: string;
-  database: string;
-  model: string | null;
-  redis: boolean;
-  mq: boolean;
+  demo: boolean;
+  database?: string;
+  model?: string | null;
+  redis?: boolean;
+  mq?: boolean;
+  local_worker?: boolean;
   version: string;
 };
 
 const messages: Record<string, string> = {
+  LOGIN_THROTTLED: "登录过于频繁，请稍等一分钟再试。",
+  LOGIN_SERVICE_UNAVAILABLE: "登录服务暂时不可用，请稍后重试。",
+  STORE_UNAVAILABLE: "数据服务暂时不可用，请稍后核对保存结果。",
+  AI_DISABLED: "智能起草已关闭，仍可查手册并手动填写。",
+  AI_QUOTA_EXCEEDED: "本分钟的生成次数已用完，请稍后重试。",
+  INVALID_INPUT: "请核对输入内容及长度后重试。",
+  NOT_ASSIGNEE: "只有当前处理人能解决或退回此工单。",
+  NOTE_REQUIRED: "请先填写处理说明。",
+  TICKET_NOT_FOUND: "工单不存在或你无权访问。",
+  AI_SOURCE_CHANGED:
+    "引用内容已更新或不可见。请重新生成草稿，或核实并修改内容后另存为人工版本。",
+  ai_invalid_citation: "未能核对模型引用的原句。本次未保存，请重新查阅手册。",
+  INTERNAL_ERROR: "服务暂时出错，请稍后核对处理结果。",
   UNAUTHENTICATED: "登录已失效，请退出后重新登录。",
   INVALID_CREDENTIALS: "账号或密码不正确。",
   VERSION_CONFLICT: "内容已被更新，请重新加载最新版本后再操作。",
@@ -100,6 +116,7 @@ export class ApiError extends Error {
     message: string,
     readonly status: number,
     readonly code: string,
+    readonly requestId?: string,
   ) {
     super(message);
   }
@@ -134,9 +151,13 @@ export async function api<T>(
               .join("；")
           : `请求失败（HTTP ${response.status}）`;
     throw new ApiError(
-      reason,
+      reason +
+        (response.status >= 500 && response.headers.has("x-request-id")
+          ? " 请求编号 " + response.headers.get("x-request-id")
+          : ""),
       response.status,
       typeof detail === "string" ? detail : "",
+      response.headers.get("x-request-id") || undefined,
     );
   }
   if (data === null)

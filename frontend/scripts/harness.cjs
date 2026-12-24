@@ -1,0 +1,48 @@
+// Real React → loopback HTTP → FastAPI → temporary SQLite. No API providers.
+const { chromium } = require("playwright");
+const { spawn } = require("node:child_process");
+
+const { createInterface } = require("node:readline");
+const path = require("node:path");
+
+const root = path.resolve(__dirname, "../..");
+const server = spawn(
+  path.join(root, ".venv/bin/python"),
+  ["-B", "scripts/local_demo.py"],
+  { cwd: root, stdio: ["ignore", "pipe", "inherit"] },
+);
+const lines = createInterface({ input: server.stdout });
+const firstLine = new Promise((resolve, reject) => {
+  lines.on("line", (s) => {
+    if (s.startsWith("http://127.0.0.1:")) resolve(s);
+  });
+  server.on("exit", () => reject(new Error("demo exited before listening")));
+});
+const button = (p, name) => p.getByRole("button", { name, exact: true });
+const waitText = (p, text) =>
+  p.getByText(text, { exact: false }).first().waitFor();
+const shot = async (p, file) => {
+  if (process.env.DESK_SHOTS)
+    await p.screenshot({
+      path: path.join(process.env.DESK_SHOTS, file + ".png"),
+      fullPage: true,
+      animations: "disabled",
+    });
+};
+async function run(test) {
+  let browser;
+  try {
+    const url = await firstLine;
+    browser = await chromium.launch(
+      process.env.DESK_CHROME
+        ? { channel: process.env.DESK_CHROME, headless: true }
+        : { headless: true },
+    );
+    await test(browser, url);
+  } finally {
+    if (browser) await browser.close();
+    lines.close();
+    if (server.exitCode === null) server.kill("SIGINT");
+  }
+}
+module.exports = { button, waitText, shot, run };

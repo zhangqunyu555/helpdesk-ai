@@ -360,6 +360,19 @@ def create_app(
     ):
         return store.page_drafts(user["id"], limit, cursor, status)
 
+    @application.get("/api/manuals")
+    def manuals(
+        user: User,
+        q: str = Query("", max_length=100),
+        after: str | None = Query(None, max_length=64),
+        limit: int = Query(20, ge=1, le=50),
+    ):
+        return store.manuals(user["id"], q, after, limit)
+
+    @application.get("/api/manuals/{doc_id}")
+    def manual(doc_id: str, user: User):
+        return store.manual(user["id"], doc_id)
+
     @application.get("/documents")
     def documents(user: User):
         return resources.documents(store, user["id"])

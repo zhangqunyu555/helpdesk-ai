@@ -915,6 +915,47 @@ class Store:
         except IntegrityError as error:
             return self._recover_receipt(uid, key, fingerprint, error)
 
+    @staticmethod
+    def _catalog(user, *, body=False):
+        c = documents.c
+        writable = case(
+            (c.team_id == user["team_id"], user["role"] == "agent"), else_=False
+        )
+        query = select(c.id, c.title, c.version, writable.label("can_edit")).where(
+            c.is_current.is_(True),
+            or_(c.team_id.is_(None), c.team_id == user["team_id"]),
+        )
+        return query.add_columns(c.text) if body else query
+
+    def manuals(self, uid, q, after, limit):
+        with Session(self.engine) as session:
+            query = self._catalog(self._user(session, uid))
+            if q.strip():
+                query = query.where(
+                    documents.c.title.contains(q.strip(), autoescape=True)
+                )
+            if after:
+                query = query.where(documents.c.id > after)
+            rows = (
+                session.execute(query.order_by(documents.c.id).limit(limit + 1))
+                .mappings()
+                .all()
+            )
+            return {
+                "items": [dict(row) for row in rows[:limit]],
+                "next_cursor": rows[limit - 1]["id"] if len(rows) > limit else None,
+            }
+
+    def manual(self, uid, document_id):
+        with Session(self.engine) as session:
+            query = self._catalog(self._user(session, uid), body=True).where(
+                documents.c.id == document_id
+            )
+            row = session.execute(query).mappings().first()
+            if not row:
+                raise DomainError(404, "DOCUMENT_NOT_FOUND")
+            return dict(row)
+
     def list_documents(self, uid):
         with Session(self.engine) as session:
             user = self._user(session, uid)
