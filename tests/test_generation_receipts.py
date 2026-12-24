@@ -1,4 +1,4 @@
-"""Idempotent saved AI drafts, including ambiguous network outcomes."""
+"""Idempotent manual and generated drafts, including ambiguous network outcomes."""
 
 from concurrent.futures import ThreadPoolExecutor
 

@@ -255,9 +255,11 @@ run(async (browser, url) => {
   await button(p, "保存草稿").click();
   await waitText(p, "起草结果待核对");
   assert(manualKeys[0] && manualKeys[0] === manualKeys[1]);
-  const saved = await p.evaluate(() => JSON.stringify(sessionStorage));
-  assert(saved.includes(manualKeys[0]));
-  assert(!saved.includes(manualBody) && !saved.includes(manualTitle));
+  const manualStorage = await p.evaluate(() => JSON.stringify(sessionStorage));
+  assert(manualStorage.includes(manualKeys[0]));
+  assert(
+    !manualStorage.includes(manualBody) && !manualStorage.includes(manualTitle),
+  );
   p.once("dialog", (dialog) => void dialog.accept());
   await p.reload();
   await login(p);
