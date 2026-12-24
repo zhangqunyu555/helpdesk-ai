@@ -3,8 +3,59 @@
 import hashlib
 import json
 import logging
+import re
 import sys
 import time
+
+
+def target_tables(sql):
+    if (
+        not sql.lstrip().upper().startswith("SELECT ")
+        or ";" in sql
+        or re.search(r"\bFOR\s+UPDATE\b", sql, re.IGNORECASE)
+    ):
+        return []
+    targets = {"tickets", "ticket_counts", "documents", "manual_postings"}
+    names = set(re.findall(r"\b(?:from|join)\s+[\x60]?([a-z_]+)", sql.lower()))
+    return sorted(names) if names and names <= targets else []
+
+
+def plan_nodes(tree):
+    # Only numeric iterator output. Do not export a plan, parameters or SQL text.
+    counts = re.findall(
+        r"\(actual time=[^()]*?\brows=([.0-9eE+-]+)\s+loops=(\d+)\)", tree
+    )
+    if not counts:
+        raise ValueError("No MySQL execution counters")
+    return [{"rows": float(rows), "loops": int(loops)} for rows, loops in counts]
+
+
+def diagnose(engine, request):
+    from sqlalchemy import event
+
+    selected = []
+
+    def record(conn, cursor, stmt, params, context, many):
+        tables = target_tables(stmt)
+        if tables and not many:
+            selected.append((tables, stmt, params, cursor.rowcount))
+
+    event.listen(engine, "after_cursor_execute", record)
+    try:
+        request()
+    finally:
+        event.remove(engine, "after_cursor_execute", record)
+
+    results = []
+    with engine.connect() as conn:
+        for tables, statement, parameters, returned in selected:
+            tree = conn.exec_driver_sql(
+                "EXPLAIN ANALYZE " + statement, parameters
+            ).scalar_one()
+            results.append(
+                {"tables": tables, "returned": returned, "operators": plan_nodes(tree)}
+            )
+    return results
 
 
 def read_window(password):
@@ -69,6 +120,11 @@ def read_window(password):
                 record = single(label, i)
                 if i:
                     items.append(record)
+        # Diagnose one additional request per route only after the 60 timed reads.
+        groups["plans"] = {
+            kind: diagnose(app.state.store.engine, lambda key=kind: single(key, 1))
+            for kind in ("exact", "generic", "summary")
+        }
         return groups
 
 

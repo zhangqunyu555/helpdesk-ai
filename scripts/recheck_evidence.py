@@ -14,7 +14,7 @@ sys.path[:0] = [str(ROOT), str(ROOT / "scripts")]
 from scripts.benchmarks.load import percentile, stats
 from scripts.field_report import compare
 from scripts.load_report import matching, report
-from scripts.restore_drill import compare_reads
+from scripts.restore_drill import compare_reads, plan_report
 
 
 def extract(source, folder):
@@ -152,6 +152,15 @@ def verify_run(folder):
     elif name.startswith("upgrade-"):
         data = read("sequential")
         check(compare_reads(data["before"], data["after"]) == summary["sequential"])
+        check(
+            plan_report(data["before"]["plans"], data["after"]["plans"])
+            == summary["plans"]
+        )
+        check(
+            summary["rollback_read_and_replay"]
+            and summary["rollback_peer_denied"]
+            and summary["replay_after_upgrade"]
+        )
         check(
             summary["upgraded_tables_matched"] == summary["restored_tables_matched"] > 0
         )

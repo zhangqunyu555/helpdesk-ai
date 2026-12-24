@@ -6,6 +6,7 @@ import os
 import re
 import secrets
 import subprocess
+import sys
 import tempfile
 import time
 from contextlib import ExitStack
@@ -87,6 +88,48 @@ with s.engine.connect() as db:
         raise ValueError("Summary drift")
 s.engine.dispose()
 """
+
+
+# Run the archived old store with the restored data and a non-migration login.
+RESTORED = """
+import os,sys
+from helpdesk.store import DomainError,Store
+s=Store(os.environ['DATABASE_URL'],initialize=False)
+if not s.ready() or s.get_ticket("r00000",sys.argv[2])["source_draft_id"] != sys.argv[1]:
+    raise RuntimeError("Restored receipt is not readable")
+try:
+    s.get_ticket("r00002",sys.argv[2])
+except DomainError as err:
+    if err.status_code!=404:
+        raise
+else:
+    raise RuntimeError("Unexpected peer ticket access after restoring")
+ticket,created=s.confirm_draft("r00000",sys.argv[1],1,"pre-upgrade")
+if created or ticket["id"]!=sys.argv[2]:
+    raise RuntimeError("Restored replay did not recover the same ticket")
+s.engine.dispose()
+"""
+
+
+def plan_report(before, after):
+    def summarize(group):
+        if not group or any(
+            item["returned"] < 0 or not item["operators"] for item in group
+        ):
+            raise ValueError("Missing diagnostic query")
+        return {
+            "selected_statements": len(group),
+            "tables": sorted({t for r in group for t in r["tables"]}),
+            "rows_returned_to_driver": sum(r["returned"] for r in group),
+            "largest_iterator_per_loop": max(
+                node["rows"] for item in group for node in item["operators"]
+            ),
+        }
+
+    return {
+        kind: {"before": summarize(before[kind]), "after": summarize(after[kind])}
+        for kind in ("summary", "exact", "generic")
+    }
 
 
 def compare_reads(before, after):
@@ -224,6 +267,7 @@ def main():
         timed("probe_s", migrate, "python", "-c", SMOKE, did, tid)
         candidate = timed("candidate_reads_s", probe, True)
         info["sequential"] = compare_reads(baseline, candidate)
+        info["plans"] = plan_report(baseline["plans"], candidate["plans"])
         (options.output / "sequential.json").write_text(
             json.dumps(
                 {"before": baseline, "after": candidate}, indent=2, sort_keys=True
@@ -237,13 +281,16 @@ def main():
 
         # New engine and data volume. Restore never writes to the primary.
         with ExitStack() as cleanup:
-            target, _ = provision(
+            restored_secret = secrets.token_hex(24)
+            target, endpoint = provision(
                 cleanup,
                 MYSQL,
                 3306,
                 {
                     "MYSQL_ROOT_PASSWORD": secrets.token_hex(24),
                     "MYSQL_DATABASE": "helpdesk",
+                    "MYSQL_USER": "restore_check",
+                    "MYSQL_PASSWORD": restored_secret,
                 },
             )
             if source == target:
@@ -279,6 +326,31 @@ def main():
             ):
                 raise RuntimeError("Restored schema or counts mismatch")
             check(expected, parse(tables, restored(query)))
+            restored(
+                "REVOKE ALL PRIVILEGES ON helpdesk.* FROM 'restore_check'@'%'; "
+                "GRANT SELECT, INSERT, UPDATE ON helpdesk.* TO 'restore_check'@'%';"
+            )
+            timed(
+                "rollback_probe_s",
+                lambda: subprocess.run(
+                    [sys.executable, "-c", RESTORED, did, tid],
+                    cwd=old,
+                    env={
+                        "PATH": os.environ["PATH"],
+                        "HOME": str(old),
+                        "PYTHONDONTWRITEBYTECODE": "1",
+                        "PYTHON_DOTENV_DISABLED": "1",
+                        "APP_ENV": "production",
+                        "DATABASE_URL": f"mysql+pymysql://restore_check:{restored_secret}@{endpoint}/helpdesk?charset=utf8mb4",
+                    },
+                    check=True,
+                    timeout=90,
+                ),
+            )
+            if restored(counts_query) != expected_counts:
+                raise RuntimeError("Restored replay created unexpected data")
+            info["rollback_read_and_replay"] = True
+            info["rollback_peer_denied"] = True
             info["restored_tables_matched"] = len(tables)
             info["replay_after_upgrade"] = True
     (options.output / "summary.json").write_text(
