@@ -64,6 +64,7 @@ def main():
             "RABBITMQ_URL is required; use --mode local for the SQL-only runner"
         )
     store, broker, consecutive_failures = None, None, 0
+    next_purge = 0
     try:
         while True:
             try:
@@ -71,6 +72,11 @@ def main():
                     store = Store(database_url, initialize=demo)
                 if not demo and not store.ready():
                     raise SQLAlchemyError("Database not ready")
+                if time.monotonic() >= next_purge:
+                    erased = store.memory.purge(100)
+                    next_purge = time.monotonic() + (1 if erased == 100 else 30)
+                    if erased:
+                        print(json.dumps({"expired_slots": erased}), flush=True)
                 if args.mode != "local" and broker is None:
                     broker = RabbitBroker(
                         broker_url, os.environ.get("RABBITMQ_QUEUE", DEFAULT_QUEUE)

@@ -15,6 +15,7 @@ from urllib.parse import urlparse
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from helpdesk.memory import MemoryUse
 from helpdesk.retrieval import rank_manuals, terms
 from helpdesk.store import DomainError
 
@@ -163,8 +164,8 @@ def _read_tools(
         budget.tool()
         query = SearchInput(query=query).query
         await _check_scope(store, user_id, scope)
-        if getattr(store,"managed",False):
-            found=await asyncio.to_thread(store.search_manuals,user_id,query)
+        if getattr(store, "managed", False):
+            found = await asyncio.to_thread(store.search_manuals, user_id, query)
         else:
             documents = await asyncio.to_thread(store.list_documents, user_id)
             found = await asyncio.to_thread(rank_manuals, documents, query)
@@ -341,7 +342,13 @@ def _offline_quotes(message, documents):
 
 
 async def _fake_reply(message, existing, search_manuals) -> DraftReply:
-    question = _offline_question(message, existing)
+    # A saved device cannot supply a missing symptom.
+    incident = (
+        message.partition("\n")[2]
+        if message.startswith("本次选用设备 ") and "\n" in message
+        else message
+    )
+    question = _offline_question(incident, existing)
     if question:
         return DraftReply(answer="确定性模拟模式", blocking_issues=[question])
     # Keep the new observation first. A short addition can reuse the prior device ID.
@@ -674,6 +681,9 @@ async def generate_draft(
     expected_version: int | None = None,
     *,
     strategy: str | None = None,
+    memory: MemoryUse | None = None,
+    expected_scope=None,
+    session_version=None,
     save: bool = True,
     model_factory=None,
     transcript: list | None = None,
@@ -692,6 +702,18 @@ async def generate_draft(
     if strategy not in STRATEGIES:
         raise DomainError(422, "unsupported_ai_strategy")
     scope = await asyncio.to_thread(_scope, store, user_id)
+    if expected_scope is not None and scope != expected_scope:
+        raise DomainError(403, "AI_SCOPE_CHANGED")
+    plan = None
+    if memory:
+        if not save or (
+            draft_id is not None and (memory.resume_revision or memory.keep_revision)
+        ):
+            raise DomainError(422, "MEMORY_CONTEXT_REQUIRES_NEW_DRAFT")
+        plan = await asyncio.to_thread(
+            store.memory.prepare, user_id, scope, session_version, memory, message
+        )
+        message = plan.message
     existing = None
     if draft_id is not None:
         existing = await asyncio.to_thread(store.get_draft, user_id, draft_id)
@@ -758,14 +780,20 @@ async def generate_draft(
             f"{index}. {issue}" for index, issue in enumerate(reply.blocking_issues, 1)
         )
     draft = None
+    context_revision = None
     if reply.draft is not None:
         if not save:
             draft = reply.draft.model_dump()
             trace.append({"event": "evaluation_only", "saved": False})
         elif draft_id is None:
             draft = await asyncio.to_thread(
-                store.create_draft, user_id, reply.draft.title, reply.draft.description,
+                store.create_draft,
+                user_id,
+                reply.draft.title,
+                reply.draft.description,
                 expected_scope=scope,
+                memory_plan=plan,
+                session_version=session_version,
                 citations=[item.model_dump() for item in reply.citations],
             )
         else:
@@ -777,6 +805,8 @@ async def generate_draft(
                 reply.draft.description,
                 expected_version,
                 expected_scope=scope,
+                memory_plan=plan,
+                session_version=session_version,
                 citations=[item.model_dump() for item in reply.citations],
             )
         if save:
@@ -784,6 +814,15 @@ async def generate_draft(
                 {"event": "draft_saved", "id": draft["id"], "version": draft["version"]}
             )
     else:
+        if plan or session_version is not None:
+            context_revision = await asyncio.to_thread(
+                store.memory.no_draft,
+                user_id,
+                scope,
+                session_version,
+                plan,
+                bool(reply.blocking_issues),
+            )
         event = (
             "reference_only"
             if mode == "fake" and not reply.blocking_issues and _reference_only(message)
@@ -794,6 +833,13 @@ async def generate_draft(
         "mode": mode,
         "strategy": strategy,
         "answer": reply.answer,
+        "memory": {
+            "profile_used": bool(memory.profile_revision),
+            "resumed": bool(memory.resume_revision),
+            "context_revision": context_revision,
+        }
+        if memory
+        else None,
         "draft": draft,
         "sources": sources,
         "citations": [citation.model_dump() for citation in reply.citations],

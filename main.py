@@ -32,6 +32,7 @@ from helpdesk.body_limit import BodyLimit
 from helpdesk.config import Settings
 from helpdesk.graph_lab import GraphLab
 from helpdesk.jobs import backlog
+from helpdesk.memory import REVISION, Device, Kind, MemoryUse, Profile
 from helpdesk.observability import Telemetry
 from helpdesk.resources import (
     AdmissionGate,
@@ -89,6 +90,7 @@ class GraphDecision(VersionInput):
 
 
 class AIInput(BaseModel):
+    memory: MemoryUse | None = None
     strategy: Literal["single", "multi", "fixed"] = "single"
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     message: str = Field(min_length=1, max_length=8000)
@@ -201,6 +203,7 @@ def create_app(
         )
 
     def current_user(
+        request: Request,
         credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
     ):
         failure = HTTPException(
@@ -220,6 +223,7 @@ def create_app(
             user = store.get_user(claims["sub"], session_version=claims["ver"])
             if user is None:
                 raise failure
+            request.state.session_version = claims["ver"]
             return user
         except jwt.InvalidTokenError:
             raise failure from None
@@ -464,6 +468,29 @@ def create_app(
             },
         }
 
+    @application.get("/api/memory")
+    def read_memory(user: User, request: Request):
+        return store.memory.read(user, request.state.session_version)
+
+    @application.put("/api/memory/profile")
+    def save_profile(body: Profile, user: User, request: Request):
+        return store.memory.save(user, request.state.session_version, body)
+
+    @application.delete("/api/memory/{kind}")
+    def forget(
+        kind: Kind,
+        user: User,
+        request: Request,
+        expected_revision: Annotated[str, Query(pattern=REVISION)],
+    ):
+        return store.memory.clear(
+            user, request.state.session_version, kind, expected_revision
+        )
+
+    @application.post("/api/memory/repairs")
+    def my_repairs(body: Device, user: User, request: Request):
+        return store.memory.repairs(user, request.state.session_version, body.device)
+
     @application.post("/ai/draft")
     async def ai_draft(body: AIInput, user: User, request: Request):
         if settings.ai_mode == "off":
@@ -494,6 +521,9 @@ def create_app(
                             body.draft_id,
                             body.expected_version,
                             strategy=body.strategy,
+                            memory=body.memory,
+                            expected_scope=(user["team_id"], user["role"]),
+                            session_version=request.state.session_version,
                         )
                     usage = result.get("usage") or {}
                     for kind in ("input_tokens", "output_tokens"):

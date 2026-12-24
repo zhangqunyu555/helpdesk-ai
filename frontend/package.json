@@ -9,7 +9,7 @@
     "build": "npm run typecheck && vite build",
     "preview": "vite preview --host 127.0.0.1",
     "format": "prettier --write src vite.config.ts",
-    "test:e2e": "node scripts/verify-recovery.cjs && node scripts/verify-workflow.cjs"
+    "test:e2e": "node scripts/verify-recovery.cjs && node scripts/verify-workflow.cjs && node scripts/verify-memory.cjs"
   },
   "dependencies": {
     "lucide-react": "1.96.0",

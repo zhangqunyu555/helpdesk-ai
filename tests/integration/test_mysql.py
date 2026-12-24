@@ -197,3 +197,85 @@ def test_team_totals_match_after_simultaneous_writes_and_rebuild(mysql_domain):
         rebuild(c)
         assert not differences(c)
     assert store.ticket_summary(agent) == after
+
+
+def test_mysql_two_tabs_share_one_profile_and_consume_only_one_continuation(
+    mysql_domain,
+):
+    from helpdesk.memory import MemoryUse, Profile
+
+    store, ids = mysql_domain
+    uid = ids["alpha-peer"]
+    actor = store.get_user(uid)
+    scope = actor["team_id"], actor["role"]
+    snapshot = store.memory.read(actor, 1)
+    revision = snapshot["profile"]["revision"]
+    barrier = Barrier(6)
+
+    def save_model(index):
+        profile = Profile(
+            device=f"X10{index}", days=7, consent=True, expected_revision=revision
+        )
+        barrier.wait(timeout=15)
+        try:
+            return store.memory.save(actor, 1, profile)["revision"]
+        except DomainError as ex:
+            assert ex.code == "MEMORY_CHANGED"
+            return None
+
+    with ThreadPoolExecutor(6) as workers:
+        winners = list(filter(None, workers.map(save_model, range(6))))
+    assert len(winners) == 1
+    context = snapshot["context"]
+    if context["value"]:
+        context = store.memory.clear(actor, 1, "context", context["revision"])
+    start = store.memory.prepare(
+        uid, scope, 1, MemoryUse(keep_revision=context["revision"]), "坏了"
+    )
+    pending = store.memory.no_draft(uid, scope, 1, start, True)
+    plan = store.memory.prepare(
+        uid,
+        scope,
+        1,
+        MemoryUse(resume_revision=pending, profile_revision=winners[0]),
+        "三楼无法启动",
+    )
+    # Even an exception AFTER consumption must roll back the memory update.
+    with pytest.raises(DomainError, match="AI_SOURCE_CHANGED"):
+        store.create_draft(
+            uid,
+            "回滚",
+            "保持上下文",
+            expected_scope=scope,
+            memory_plan=plan,
+            citations=[
+                {
+                    "source_type": "document",
+                    "source_id": "absent",
+                    "quote": "missing",
+                    "version": 1,
+                }
+            ],
+        )
+    assert store.memory.read(actor, 1)["context"]["revision"] == pending
+
+    def save_draft(index):
+        barrier.wait(timeout=15)
+        try:
+            return store.create_draft(
+                uid,
+                f"报修 {index}",
+                plan.message,
+                expected_scope=scope,
+                session_version=1,
+                memory_plan=plan,
+            )
+        except DomainError as ex:
+            assert ex.code == "MEMORY_CHANGED"
+            return None
+
+    with ThreadPoolExecutor(6) as workers:
+        saved = list(filter(None, workers.map(save_draft, range(6))))
+    assert len(saved) == 1
+    assert not store.memory.read(actor, 1)["context"]["value"]
+    store.memory.clear(actor, 1, "profile", winners[0])

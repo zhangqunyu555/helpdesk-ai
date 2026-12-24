@@ -42,6 +42,12 @@ export type Citation = {
   quote: string;
 };
 export type AIResult = {
+  blocking_issues?: string[];
+  memory?: {
+    profile_used: boolean;
+    resumed: boolean;
+    context_revision: string | null;
+  } | null;
   mode: string;
   strategy: string;
   answer: string;
@@ -87,6 +93,10 @@ const messages: Record<string, string> = {
   LOGIN_THROTTLED: "登录过于频繁，请稍等一分钟再试。",
   LOGIN_SERVICE_UNAVAILABLE: "登录服务暂时不可用，请稍后重试。",
   STORE_UNAVAILABLE: "数据服务暂时不可用，请稍后核对保存结果。",
+  MEMORY_CHANGED: "记忆已更新或过期。请刷新记忆并核对内容，本次未保存。",
+  MEMORY_CONTEXT_LIMIT:
+    "暂存报修最多五轮，连同设备信息共 8000 字。请精简内容或开始新的报修。",
+  MEMORY_CONTEXT_REQUIRES_NEW_DRAFT: "请先新建草稿再续写暂存描述。",
   AI_DISABLED: "智能起草已关闭，仍可查手册并手动填写。",
   AI_QUOTA_EXCEEDED: "本分钟的生成次数已用完，请稍后重试。",
   INVALID_INPUT: "请核对输入内容及长度后重试。",

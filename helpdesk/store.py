@@ -28,7 +28,7 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
-from helpdesk import manual_index, queue_counts
+from helpdesk import manual_index, memory, queue_counts
 from helpdesk.errors import DomainError
 from helpdesk.observability import request_id
 from helpdesk.schema import (
@@ -45,7 +45,7 @@ from helpdesk.schema import (
     users,
 )
 
-SCHEMA_REVISION = "008_manual_index"
+SCHEMA_REVISION = "009_memory"
 
 
 @lru_cache(maxsize=1)
@@ -55,6 +55,7 @@ def _dummy_hash():
 
 class Store:
     def __init__(self, database_url: str, *, initialize=True):
+        self.memory = memory.MemoryStore(self)
         self.managed = not initialize
         self.password_hash = PasswordHash.recommended()
         options = {"pool_pre_ping": True, "hide_parameters": True}
@@ -627,11 +628,26 @@ class Store:
             return self._evidence(session, user, self._draft(session, user, did))
 
     def create_draft(
-        self, uid, title, description, *, expected_scope=None, citations=()
+        self,
+        uid,
+        title,
+        description,
+        *,
+        expected_scope=None,
+        citations=(),
+        memory_plan=None,
+        session_version=None,
     ):
         title, description = self._content(title, description)
         with self._write() as session:
-            user = self._user(session, uid, expected_scope=expected_scope)
+            user = self._user(
+                session,
+                uid,
+                expected_scope=expected_scope,
+                session_version=session_version,
+            )
+            if memory_plan:
+                memory.finish(session, user, memory_plan, drafted=True)
             draft = {
                 "id": uuid4().hex,
                 "owner_id": uid,
@@ -662,11 +678,20 @@ class Store:
         *,
         expected_scope=None,
         citations=(),
+        memory_plan=None,
+        session_version=None,
     ):
         title, description = self._content(title, description)
         self._version(expected_version)
         with self._write() as session:
-            user = self._user(session, uid, expected_scope=expected_scope)
+            user = self._user(
+                session,
+                uid,
+                expected_scope=expected_scope,
+                session_version=session_version,
+            )
+            if memory_plan:
+                memory.finish(session, user, memory_plan, drafted=True)
             draft = self._draft(session, user, did, lock=True)
             if draft["status"] != "editable":
                 raise DomainError(409, "DRAFT_ALREADY_CONFIRMED")

@@ -23,6 +23,7 @@ import {
   type Attempt,
 } from "./DraftRecovery";
 import { ErrorBox, SectionTitle, pretty, useTask } from "./ui";
+import { MemoryPanel, type Choice } from "./MemoryPanel";
 export function Workbench({
   session,
   info,
@@ -37,6 +38,8 @@ export function Workbench({
   const token = session.access_token;
   const task = useTask();
   const [message, setMessage] = useState("");
+  const [choice, choose] = useState<Choice>({});
+  const [memoryTick, refreshMemory] = useState(0);
   const [strategy, setStrategy] = useState("single");
   const [result, setResult] = useState<AIResult | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
@@ -103,6 +106,7 @@ export function Workbench({
     confirmAttempt.current = value;
   }
   function adopt(value: Draft) {
+    choose({});
     setDraft(value);
     setTitle(value.title);
     setDescription(value.description);
@@ -133,7 +137,12 @@ export function Workbench({
         setResult(null);
         throw error;
       }
-      if (draft && error instanceof ApiError && error.status === 409) {
+      if (
+        draft &&
+        error instanceof ApiError &&
+        error.code !== "MEMORY_CHANGED" &&
+        error.status === 409
+      ) {
         setConflict(await latest(draft.id));
         return;
       }
@@ -165,12 +174,21 @@ export function Workbench({
         body: jsonBody({
           message,
           strategy,
+          memory: Object.values(choice).some(Boolean) ? choice : undefined,
           ...(draft && !confirmed
             ? { draft_id: draft.id, expected_version: draft.version }
             : {}),
         }),
       });
       if (value.draft) adopt(value.draft);
+      if (value.memory) {
+        choose({});
+        refreshMemory((i) => i + 1);
+        if (value.memory.context_revision && value.blocking_issues?.length) {
+          setMessage("");
+          setNotice("已暂存本次描述。补充时请勾选「继续上次报修」。");
+        }
+      }
       setResult(value);
     } finally {
       setGenerating(false);
@@ -290,6 +308,7 @@ export function Workbench({
     )
       return;
     setDraft(null);
+    choose({});
     setTitle("");
     setDescription("");
     setResult(null);
@@ -412,6 +431,16 @@ export function Workbench({
               placeholder="例如，二楼会议室的 A100 从早上开始无法联网，网络灯闪烁，重启过一次仍然失败。"
             />
           </label>
+          <MemoryPanel
+            token={token}
+            locked={locked}
+            canGenerate={canGenerate}
+            editing={!!draft && !confirmed}
+            selected={choice}
+            choose={choose}
+            inspect={onInspect}
+            refresh={memoryTick}
+          />
           {info?.ai_mode === "langchain" && (
             <label className="strategy">
               生成方式
@@ -492,6 +521,12 @@ export function Workbench({
                 )}
               </div>
               <p role="status">{result.answer}</p>
+              {result.memory && (
+                <p className="memory-notice">
+                  {result.memory.resumed && "已接续上次报修。"}
+                  {result.memory.profile_used && "已带入本次选择的常用设备。"}
+                </p>
+              )}
               {result.mode === "retrieval" && result.sources.length > 0 && (
                 <button className="link-button" onClick={revealExcerpt}>
                   查看匹配原文 ↓

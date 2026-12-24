@@ -5,6 +5,7 @@ from sqlalchemy import (
     Boolean,
     CheckConstraint,
     Column,
+    Double,
     Float,
     ForeignKey,
     ForeignKeyConstraint,
@@ -212,3 +213,16 @@ manual_postings = Table(
     ),
 )
 Index("ix_postings_version", manual_postings.c.doc_id, manual_postings.c.version)
+
+# Two bounded slots per owner/team. Empty rows retain only a write barrier.
+memory_slots = Table(
+    "memory_slots",
+    metadata,
+    Column("owner_id", String(32), ForeignKey("users.id"), primary_key=True),
+    Column("team_id", String(32), primary_key=True),
+    Column("kind", String(12), primary_key=True),
+    Column("revision", String(32), nullable=False),
+    Column("payload", Text().with_variant(MEDIUMTEXT(), "mysql")),
+    Column("expires_at", Double()),
+)
+Index("ix_memory_expiry", memory_slots.c.expires_at)
