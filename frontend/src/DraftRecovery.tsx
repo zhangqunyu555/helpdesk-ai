@@ -2,6 +2,33 @@ import { useEffect, useState } from "react";
 import { api } from "./api";
 import type { Draft, Session } from "./api";
 
+// Keep only an opaque operation ID. The original prompt, credentials and
+// generated text never need to survive a reload to look up a committed draft.
+export function generationStore(user: Session["user"]) {
+  const name = "desk.generation.v1:" + user.team_id + ":" + user.id;
+  return {
+    read(): string | null {
+      try {
+        const key = sessionStorage.getItem(name);
+        return key && /^[\da-f]{8}-(?:[\da-f]{4}-){3}[\da-f]{12}$/.test(key)
+          ? key
+          : null;
+      } catch {
+        return null;
+      }
+    },
+    write(key: string | null) {
+      try {
+        if (key) sessionStorage.setItem(name, key);
+        else sessionStorage.removeItem(name);
+        return true;
+      } catch {
+        return false;
+      }
+    },
+  };
+}
+
 export type Attempt = { id: string; version: number; key: string };
 export function attemptStore(user: Session["user"]) {
   const name = "desk.confirm.v1:" + user.team_id + ":" + user.id;

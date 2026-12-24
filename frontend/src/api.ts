@@ -42,6 +42,7 @@ export type Citation = {
   quote: string;
 };
 export type AIResult = {
+  saved_version?: number;
   blocking_issues?: string[];
   memory?: {
     profile_used: boolean;
@@ -60,7 +61,11 @@ export type AIResult = {
     output_tokens: number;
     total_tokens: number;
   } | null;
-  metrics: { elapsed_ms: number; model_calls: number; tool_calls: number };
+  metrics: {
+    elapsed_ms: number;
+    model_calls: number | null;
+    tool_calls: number | null;
+  };
 };
 export type Document = {
   id: string;
@@ -132,6 +137,8 @@ const messages: Record<string, string> = {
   AI_QUEUE_TIMEOUT: "等待模型处理超时，请稍后重试或手动填写。",
   QUOTA_SERVICE_UNAVAILABLE: "额度服务暂不可用，仍可手动填写和检索手册。",
   draft_description_too_long: "合并后的草稿超过 8000 字，请精简后再试。",
+  GENERATION_IN_PROGRESS: "同一次起草仍在处理，请稍后核对结果。",
+  DRAFT_RECEIPT_NOT_FOUND: "暂未查到保存回执，请稍后再查。",
   AI_QUEUE_FULL: "当前请求较多，队列已满，请稍后重试。",
 };
 

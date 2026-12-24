@@ -170,9 +170,63 @@ run(async (browser, url) => {
   await button(p, "生成草稿 ↗").click();
   await waitText(p, "请补充设备名称或编号");
   assert(await button(p, "确认创建工单").isDisabled());
+  // The server commits a draft; lose the response and sign into a different
+  // account in the same tab before the owner comes back for a read-only check.
+  const input = "三楼培训厅 A100 的网络突然断开，错误 E121。";
+  await p.getByLabel("故障描述").fill(input);
+  const attempts = [];
+  let saved;
+  await p.route("**/ai/draft", async (route) => {
+    attempts.push(route.request().headers()["idempotency-key"]);
+    const r = await route.fetch();
+    saved = (await r.json()).draft;
+    await route.abort("failed");
+  });
+  await button(p, "生成草稿 ↗").click();
+  await waitText(p, "起草结果待核对");
+  assert(saved.id && attempts[0]);
+  const storage = await p.evaluate(() => JSON.stringify(sessionStorage));
+  assert(storage.includes(attempts[0]) && !storage.includes("培训厅"));
+  await p.reload();
+  await login(p, "alpha-peer");
+  assert.equal(await button(p, "找回起草结果").count(), 0);
+  await button(p, "退出登录").click();
+  await login(p);
+  await button(p, "找回起草结果").click();
+  await waitText(p, "已找回草稿");
+  assert.equal(await p.getByLabel("故障详情").inputValue(), input);
+  assert.equal(attempts.length, 1);
+  assert.equal(
+    await p.evaluate(
+      () =>
+        Object.keys(sessionStorage).filter((k) =>
+          k.startsWith("desk.generation"),
+        ).length,
+    ),
+    0,
+  );
+  await p.unroute("**/ai/draft");
+  // Losing the request before it reaches the server must not manufacture a draft.
+  await button(p, "新建草稿").click();
+  await p.getByLabel("故障描述").fill(input);
+  await p.route("**/ai/draft", async (route) => {
+    attempts.push(route.request().headers()["idempotency-key"]);
+    if (attempts.length === 2) return route.abort("failed");
+    return route.continue();
+  });
+  await button(p, "生成草稿 ↗").click();
+  await button(p, "找回起草结果").click();
+  await waitText(p, "暂未查到保存回执");
+  await button(p, "返回编辑").click();
+  await button(p, "生成草稿 ↗").click();
+  await waitText(p, "版本 1");
+  assert.equal(attempts.length, 3);
+  assert(
+    attempts[1] && attempts[1] !== attempts[0] && attempts[1] === attempts[2],
+  );
   assert.deepEqual(errors, []);
   console.log(
-    "PASS manual-only search (no AI call or draft), owner history, edit collision, loss after 201, reload, scoped retry 200, mobile, fake AI",
+    "PASS manual-only search (no AI call or draft), owner history, edit collision, loss after 201, reload, scoped retry 200, mobile, fake AI, read-only draft recovery across reload, preflight loss",
   );
 }).catch((e) => {
   console.error(e);

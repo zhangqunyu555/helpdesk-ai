@@ -18,6 +18,7 @@ import {
 } from "./api";
 import {
   attemptStore,
+  generationStore,
   DraftBrowser,
   ConflictPanel,
   type Attempt,
@@ -52,6 +53,11 @@ export function Workbench({
   const [browser, setBrowser] = useState(false);
   const [conflict, setConflict] = useState<Draft | null>(null);
   const [generating, setGenerating] = useState(false);
+  const generation = generationStore(session.user);
+  const [toCheck, setToCheck] = useState<string | null>(() =>
+    generation.read(),
+  );
+  const generationAttempt = useRef<{ body: string; key: string } | null>(null);
   const confirmAttempt = useRef<Attempt | null>(pending);
   const dirty = draft
     ? title !== draft.title || description !== draft.description
@@ -89,7 +95,7 @@ export function Workbench({
       });
     return () => field.abort();
   }, [draft, token, confirmed, revision]);
-  const locked = task.busy || !!pending;
+  const locked = task.busy || !!pending || !!toCheck;
   const stale = refs.some((r) => !r.current);
   useEffect(() => {
     if (!dirty) return;
@@ -106,6 +112,7 @@ export function Workbench({
     confirmAttempt.current = value;
   }
   function adopt(value: Draft) {
+    generationAttempt.current = null;
     choose({});
     setDraft(value);
     setTitle(value.title);
@@ -141,6 +148,7 @@ export function Workbench({
         draft &&
         error instanceof ApiError &&
         !error.code.startsWith("MEMORY_") &&
+        !error.code.startsWith("GENERATION_") &&
         error.status === 409
       ) {
         setConflict(await latest(draft.id));
@@ -166,21 +174,63 @@ export function Workbench({
     });
     setResult(value);
   }
+  function rememberGeneration(key: string | null) {
+    setDurable(generation.write(key));
+    setToCheck(key);
+  }
+  async function recoverGeneration() {
+    if (!toCheck) return;
+    try {
+      const stored = await api<{ draft: Draft; saved_version: number }>(
+        "/api/ai/receipt",
+        token,
+        { headers: { "Idempotency-Key": toCheck } },
+      );
+      adopt(stored.draft);
+      rememberGeneration(null);
+      refreshMemory((i) => i + 1);
+      setNotice(
+        "已找回草稿。起草时为版本 " +
+          stored.saved_version +
+          "，当前为版本 " +
+          stored.draft.version +
+          "。本次未调用模型。",
+      );
+    } catch (e) {
+      if (e instanceof ApiError && e.code === "DRAFT_RECEIPT_NOT_FOUND") {
+        setNotice(
+          "暂未查到保存回执。可能还在生成，也可能只返回了追问。稍后再查，或返回编辑并核对我的草稿与记忆。",
+        );
+        refreshMemory((i) => i + 1);
+        return;
+      }
+      throw e;
+    }
+  }
   async function generate() {
+    const body = jsonBody({
+      message,
+      strategy: info?.ai_mode === "langchain" ? strategy : "single",
+      memory: Object.values(choice).some(Boolean) ? choice : undefined,
+      ...(draft && !confirmed
+        ? { draft_id: draft.id, expected_version: draft.version }
+        : {}),
+    });
+    const previous = generationAttempt.current;
+    const key = previous?.body === body ? previous.key : crypto.randomUUID();
+    generationAttempt.current = { body, key };
+    rememberGeneration(key);
     setGenerating(true);
     try {
       const value = await api<AIResult>("/ai/draft", token, {
         method: "POST",
-        body: jsonBody({
-          message,
-          strategy: info?.ai_mode === "langchain" ? strategy : "single",
-          memory: Object.values(choice).some(Boolean) ? choice : undefined,
-          ...(draft && !confirmed
-            ? { draft_id: draft.id, expected_version: draft.version }
-            : {}),
-        }),
+        headers: { "Idempotency-Key": key },
+        body,
       });
+      generationAttempt.current = null;
+      rememberGeneration(null);
       if (value.draft) adopt(value.draft);
+      if (value.saved_version) refreshMemory((i) => i + 1);
       if (value.memory) {
         choose({});
         refreshMemory((i) => i + 1);
@@ -190,6 +240,16 @@ export function Workbench({
         }
       }
       setResult(value);
+    } catch (e) {
+      if (
+        e instanceof ApiError &&
+        e.status < 500 &&
+        e.code !== "GENERATION_IN_PROGRESS"
+      ) {
+        rememberGeneration(null);
+        generationAttempt.current = null;
+      }
+      throw e;
     } finally {
       setGenerating(false);
     }
@@ -307,6 +367,7 @@ export function Workbench({
       )
     )
       return;
+    generationAttempt.current = null;
     setDraft(null);
     choose({});
     setTitle("");
@@ -351,6 +412,32 @@ export function Workbench({
           close={() => setBrowser(false)}
           pick={(id) => void task.run(() => load(id))}
         />
+      )}
+      {toCheck && !task.busy && (
+        <section role="status" className="draft-warning">
+          <strong>起草结果待核对</strong>
+          <p>
+            先检查服务端是否已经保存。核对只查询本人的草稿，不再请求模型。
+            {!durable && "浏览器禁止了临时存储，请在离开本页前核对。"}
+          </p>
+          <div className="button-row">
+            <button
+              className="secondary"
+              onClick={() => void task.run(recoverGeneration)}
+            >
+              找回起草结果
+            </button>
+            <button
+              className="link-button"
+              onClick={() => {
+                rememberGeneration(null);
+                setNotice("已返回编辑。请先查看我的草稿，避免重复起草。");
+              }}
+            >
+              返回编辑
+            </button>
+          </div>
+        </section>
       )}
       {pending && !task.busy && (
         <section role="status" className="draft-warning">
@@ -725,11 +812,11 @@ export function Workbench({
                   <span>服务处理耗时</span>
                 </div>
                 <div>
-                  <strong>{result.metrics.model_calls}</strong>
+                  <strong>{result.metrics.model_calls ?? "未计量"}</strong>
                   <span>模型调用</span>
                 </div>
                 <div>
-                  <strong>{result.metrics.tool_calls}</strong>
+                  <strong>{result.metrics.tool_calls ?? "未计量"}</strong>
                   <span>工具调用</span>
                 </div>
               </div>
