@@ -117,6 +117,19 @@ def verify_run(folder):
     def read(file):
         return json.loads((folder / (file + ".json")).read_bytes())
 
+    if name == "quote-review":
+        from scripts.benchmarks.fresh import MODEL
+        from scripts.quote_review import RULES, cohort
+        from scripts.quote_review import report as quote_report
+
+        spec = read("manifest")
+        check(spec["model_tag"] == MODEL and spec["synthetic"])
+        check(spec["mode"] == "local-model" and spec["strategy"] == "isolated_review")
+        check(spec["rules_sha256"] == hashlib.sha256(RULES.encode()).hexdigest())
+        result = quote_report(cohort(folder.parent), read("rows"))
+        check(result == read("summary"))
+        return {"revision": spec["revision"], **result}
+
     if name.startswith("counts-"):
         from scripts.counter_cost import BLOCK, REVISIONS, TOTAL, WARM, analyze
 
