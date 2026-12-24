@@ -508,3 +508,21 @@ def test_new_case_acceptance_does_not_allow_swapping_the_model_data_or_candidate
     ):
         with pytest.raises(ValueError):
             check_fresh({**base, **patch}, candidate)
+
+
+def test_visit_overlap_uses_a_shared_clock_and_separates_reading_delays():
+    from scripts.recheck_evidence import visit_overlap
+
+    def visit(*pairs):
+        return {
+            "rows": [
+                {"at": start, "ms": length, "inflight": 1} for start, length in pairs
+            ]
+        }
+
+    observed = [visit((0, 1000), (4, 1000)), visit((1, 1000)), visit((1.5, 1000))]
+    assert visit_overlap(observed) == {"requests": 2, "sessions": 3}
+    assert visit_overlap(observed[:2]) == {"requests": 1, "sessions": 2}
+    for bad in (visit(), visit((0, -1)), visit((0, 1100), (1, 1000))):
+        with pytest.raises(ValueError):
+            visit_overlap([bad])

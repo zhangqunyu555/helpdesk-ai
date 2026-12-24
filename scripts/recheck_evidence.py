@@ -84,6 +84,33 @@ def mixed_dispatch(rows):
     }
 
 
+def visit_overlap(sessions):
+    """All clients share a clock, but each logs inflight only for its own visit."""
+    requests, spans = [], []
+    for visit in sessions:
+        rows = visit["rows"]
+        check(rows)
+        end = 0
+        for row in rows:
+            # 'at' is recorded in seconds to six decimals. Compare in microseconds.
+            start = round(row["at"] * 1_000_000)
+            duration = round(row["ms"] * 1_000)
+            check(duration > 0 and start >= end - 1)
+            end = start + duration
+            requests.extend(((start, 1), (end, -1)))
+        spans.extend(((round(rows[0]["at"] * 1_000_000), 1), (end, -1)))
+
+    def peak(events):
+        active = high = 0
+        # Half-open intervals: a completion at t precedes a start at t.
+        for _, change in sorted(events):
+            active += change
+            high = max(active, high)
+        return high
+
+    return {"requests": peak(requests), "sessions": peak(spans)}
+
+
 def verify_run(folder):
     name = folder.name
 
@@ -123,8 +150,10 @@ def verify_run(folder):
 
         setup = summary["manifest"]
         check(setup["seed"] == SEED and setup["gateway"] and setup["replicas"] == 2)
-        analysis = analyze(read("rows"), setup["scale"], setup["visitors"])
+        sessions = read("rows")
+        analysis = analyze(sessions, setup["scale"], setup["visitors"])
         check(all(summary[k] == v for k, v in analysis.items()))
+        summary["peak_overlap"] = visit_overlap(sessions)
         sql = summary["sql"]
         check(sql["tickets"] == sql["sources"] == sql["confirmed"] == sql["receipts"])
         check(
