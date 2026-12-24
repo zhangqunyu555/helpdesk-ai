@@ -1,0 +1,243 @@
+"""Upgrade a populated v006 and restore its pre-upgrade snapshot onto a fresh MySQL volume."""
+
+import argparse
+import json
+import os
+import re
+import secrets
+import subprocess
+import tempfile
+import time
+from contextlib import ExitStack
+from pathlib import Path
+
+import httpx
+
+MYSQL = (
+    "mysql:8.4@sha256:40cbe63f35f4ebcf8261d4bf3eceabce8a7d0043fef38b36315206a0c91a60ea"
+)
+ROOT_SQL = 'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysql --protocol=TCP -uroot -h127.0.0.1 --batch --skip-column-names helpdesk'
+OLD = "006_draft_evidence"
+
+
+def names(raw):
+    tables = set(raw.splitlines()) - {"alembic_version"}
+    if not {"tickets", "users", "receipts"} <= tables or not all(
+        re.fullmatch("[a-z_]+", s) for s in tables
+    ):
+        raise ValueError("Unexpected table list")
+    return sorted(tables)
+
+
+def parse(tables, output):
+    results = {}
+    for line in output.splitlines():
+        name, value = line.split("\t")
+        name = name.removeprefix("helpdesk.")
+        if name in results:
+            raise ValueError("Duplicate table")
+        results[name] = int(value)
+    if set(results) != set(tables) or len(output.splitlines()) != len(tables):
+        raise ValueError("Incomplete table check")
+    return results
+
+
+def check(expected, observed):
+    if not expected or expected != observed:
+        raise ValueError("Business tables differ")
+
+
+def create_one(url, password):
+    with httpx.Client(base_url=url, trust_env=False, timeout=30) as client:
+        response = client.post(
+            "/auth/login", json={"username": "r00000", "password": password}
+        )
+        response.raise_for_status()
+        client.headers["Authorization"] = "Bearer " + response.json()["access_token"]
+        draft = client.post(
+            "/drafts",
+            json={"title": "恢复探针", "description": "旧库的确认需要在升级后重放。"},
+        )
+        draft.raise_for_status()
+        did = draft.json()["id"]
+        created = client.post(
+            "/drafts/" + did + "/confirm",
+            json={"expected_version": 1},
+            headers={"Idempotency-Key": "pre-upgrade"},
+        )
+        if created.status_code != 201:
+            raise RuntimeError("Missing pre-upgrade receipt")
+        return did, created.json()["id"]
+
+
+# Run the candidate store against the upgraded schema, including an old receipt.
+SMOKE = """
+import os,sys
+from helpdesk.store import Store
+from helpdesk.queue_counts import differences
+s=Store(os.environ['DATABASE_URL'],initialize=False)
+if not s.ready():
+    raise ValueError("Not ready")
+ticket,new=s.confirm_draft('r00000',sys.argv[1],1,'pre-upgrade')
+found,route=s.find_manuals('r00000','A100 E1000')
+if new or ticket['id']!=sys.argv[2] or found[0]['id']!='guide00000' or route!='lexical':
+    raise ValueError("Replay or index check failed")
+with s.engine.connect() as db:
+    if differences(db):
+        raise ValueError("Summary drift")
+s.engine.dispose()
+"""
+
+
+def main():
+    from benchmark import BASE, ROOT, project
+    from benchmarks.fixtures import SIZES, seed, sql
+    from integration import await_ready, docker, provision
+    from stack_check import api_url, stack
+
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument("--scale", choices=list(SIZES), default="standard")
+    cli.add_argument("--output", type=Path, required=True)
+    options = cli.parse_args()
+    options.output.mkdir(parents=True, exist_ok=False)
+    info = {
+        "from": BASE,
+        "revision": subprocess.check_output(
+            ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True
+        ).strip(),
+        "synthetic": True,
+        "scale": options.scale,
+        "source_schema": OLD,
+        "writers_paused": True,
+    }
+
+    def timed(name, fn, *args):
+        t = time.monotonic()
+        value = fn(*args)
+        info[name] = round(time.monotonic() - t, 3)
+        print(name, info[name], flush=True)
+        return value
+
+    with (
+        project(True) as old,
+        stack(old) as (compose, _),
+        tempfile.TemporaryFile() as snapshot,
+    ):
+        source = compose("ps", "-q", "db")
+        if not re.fullmatch("[0-9a-f]{64}", source):
+            raise RuntimeError("Expected one isolated MySQL service")
+        pw = timed("seed_s", seed, compose, options.scale)
+        did, tid = create_one(api_url(compose), pw)
+        compose("stop", "api", "worker")
+        if sql(compose, "SELECT version_num FROM alembic_version;") != OLD:
+            raise RuntimeError("Unexpected old revision")
+        tables = names(sql(compose, "SHOW TABLES;"))
+        query = "CHECKSUM TABLE " + ",".join(tables) + " EXTENDED;"
+        expected = parse(tables, sql(compose, query))
+        counts_query = "SELECT (SELECT count(*) FROM tickets),(SELECT count(*) FROM ticket_events),(SELECT count(*) FROM documents),(SELECT count(*) FROM receipts);"
+        expected_counts = sql(compose, counts_query)
+        info["source_rows"] = dict(
+            zip(
+                ("tickets", "events", "manuals", "receipts"),
+                map(int, expected_counts.split()),
+                strict=True,
+            )
+        )
+
+        def dump():
+            subprocess.run(
+                [
+                    "docker",
+                    "exec",
+                    source,
+                    "sh",
+                    "-ec",
+                    'MYSQL_PWD="$MYSQL_ROOT_PASSWORD" mysqldump -uroot --single-transaction --quick --hex-blob --no-tablespaces --set-gtid-purged=OFF helpdesk',
+                ],
+                stdout=snapshot,
+                check=True,
+                timeout=1800,
+            )
+
+        timed("dump_s", dump)
+        info["dump_bytes"] = os.fstat(snapshot.fileno()).st_size
+        snapshot.seek(0)
+
+        def migrate(*args):
+            return compose(
+                "run",
+                "--no-deps",
+                "--rm",
+                "-T",
+                "-v",
+                f"{ROOT}/migrations:/app/migrations:ro",
+                "-v",
+                f"{ROOT}/helpdesk:/app/helpdesk:ro",
+                "migrate",
+                *args,
+                timeout=1800,
+            )
+
+        timed("upgrade_s", migrate, "alembic", "upgrade", "head")
+        migrate("alembic", "check")
+        info["target_schema"] = sql(compose, "SELECT version_num FROM alembic_version;")
+        timed("probe_s", migrate, "python", "-c", SMOKE, did, tid)
+        check(expected, parse(tables, sql(compose, query)))
+        info["upgraded_tables_matched"] = len(tables)
+        info["postings"] = int(sql(compose, "SELECT COUNT(*) FROM manual_postings;"))
+        info["queue_buckets"] = int(sql(compose, "SELECT COUNT(*) FROM ticket_counts;"))
+
+        # New engine and data volume. Restore never writes to the primary.
+        with ExitStack() as cleanup:
+            target, _ = provision(
+                cleanup,
+                MYSQL,
+                3306,
+                {
+                    "MYSQL_ROOT_PASSWORD": secrets.token_hex(24),
+                    "MYSQL_DATABASE": "helpdesk",
+                },
+            )
+            if source == target:
+                raise RuntimeError("Expected independent target")
+            await_ready(target, "sh", "-ec", ROOT_SQL + ' -e "SELECT 1"')
+
+            def restore():
+                subprocess.run(
+                    ["docker", "exec", "-i", target, "sh", "-ec", ROOT_SQL],
+                    stdin=snapshot,
+                    stdout=subprocess.DEVNULL,
+                    check=True,
+                    timeout=1800,
+                )
+
+            timed("restore_s", restore)
+
+            def restored(statement):
+                return docker(
+                    "exec",
+                    target,
+                    "sh",
+                    "-ec",
+                    ROOT_SQL + ' -e "$1"',
+                    "mysql",
+                    statement,
+                    timeout=900,
+                )
+
+            if (
+                restored("SELECT version_num FROM alembic_version;") != OLD
+                or restored(counts_query) != expected_counts
+            ):
+                raise RuntimeError("Restored schema or counts mismatch")
+            check(expected, parse(tables, restored(query)))
+            info["restored_tables_matched"] = len(tables)
+            info["replay_after_upgrade"] = True
+    (options.output / "summary.json").write_text(
+        json.dumps(info, indent=2, sort_keys=True) + "\n"
+    )
+    print(json.dumps(info), flush=True)
+
+
+if __name__ == "__main__":
+    main()
