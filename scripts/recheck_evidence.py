@@ -195,9 +195,11 @@ def verify_run(folder):
 
 
 def validate_pairs(results):
-    if "pair-before" in results or "pair-after" in results:
-        check({"pair-before", "pair-after"} <= results.keys())
-        matching(results["pair-before"]["manifest"], results["pair-after"]["manifest"])
+    for label in ("pair", "soak-40", "gateway-peak"):
+        left, right = label + "-before", label + "-after"
+        if left in results or right in results:
+            check({left, right} <= results.keys())
+            matching(results[left]["manifest"], results[right]["manifest"])
     if "visits-before" in results or "visits-after" in results:
         check({"visits-before", "visits-after"} <= results.keys())
         matching(

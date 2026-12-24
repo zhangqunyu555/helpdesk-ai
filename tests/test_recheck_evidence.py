@@ -108,3 +108,27 @@ def test_pilot_windows_are_read_from_results_not_fabricated_from_folder_name():
         pilot_layout({**trial, "mixed-10-2": {"window_s": 30}})
     with pytest.raises(ValueError):
         pilot_layout({**trial, "burst-4": {"window_s": 0}})
+
+
+@pytest.mark.parametrize("label", ["soak-40", "gateway-peak"])
+def test_sustained_and_peak_comparisons_require_the_same_window_and_sampler(label):
+    from scripts.recheck_evidence import validate_pairs
+
+    manifest = {"sample_resources": True, "window_seconds": 60, "revision": "A"}
+    left = {label + "-before": {"manifest": manifest}}
+    with pytest.raises(ValueError):
+        validate_pairs(left)
+    for field, altered in (("window_seconds", 30), ("sample_resources", False)):
+        with pytest.raises(ValueError, match=field):
+            validate_pairs(
+                {
+                    **left,
+                    label + "-after": {"manifest": {**manifest, field: altered}},
+                }
+            )
+    validate_pairs(
+        {
+            **left,
+            label + "-after": {"manifest": {**manifest, "revision": "B"}},
+        }
+    )
