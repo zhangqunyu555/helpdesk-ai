@@ -1,0 +1,59 @@
+{
+  "revision": "9e00967d159ba665ded7afc91ebd13f17d4fa6b5",
+  "model": "mlx/Qwen3-4B-Instruct-2507-4bit@50d4277-mlx-lm0.32.2-t0",
+  "browser": "Chrome (Playwright)",
+  "setup": "One disposable SQLite demo, locally encoded seed documents, two isolated requester pages and a staff page, one local model server",
+  "synthetic": true,
+  "source": "frontend/scripts/verify-local-model.cjs",
+  "result": {
+    "steps": [
+      {
+        "browser_ms": 1211,
+        "api_ms": 1171.94,
+        "tokens": 374,
+        "model_calls": 1,
+        "tool_calls": 0,
+        "blockers": 1,
+        "citations": 0,
+        "saved": false
+      },
+      {
+        "browser_ms": 2868,
+        "api_ms": 2824.63,
+        "tokens": 751,
+        "model_calls": 2,
+        "tool_calls": 1,
+        "blockers": 0,
+        "citations": 1,
+        "saved": true
+      }
+    ],
+    "searches": [
+      {
+        "method": "hybrid",
+        "model_calls": 0,
+        "first": "alpha-network"
+      },
+      {
+        "method": "lexical",
+        "model_calls": 0,
+        "first": "alpha-network"
+      }
+    ],
+    "reference": {
+      "browser_ms": 3124,
+      "api_ms": 3082.83,
+      "tokens": 706,
+      "model_calls": 2,
+      "tool_calls": 1,
+      "blockers": 0,
+      "citations": 1,
+      "saved": false
+    },
+    "confirms": 1,
+    "resolved": true,
+    "history": true,
+    "frontendErrors": []
+  },
+  "encoder": "BAAI/bge-small-zh-v1.5@7999e1d3359715c523056ef9478215996d62a620"
+}

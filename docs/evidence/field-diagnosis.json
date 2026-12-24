@@ -1,0 +1,161 @@
+{
+  "synthetic": true,
+  "scope": "Fresh diagnostic of planning and literal checks only. No tools or writes.",
+  "source": "scripts/inspect_plan.py",
+  "revision": "35850eda0f8a734b38eeafb73deb229c371c4765",
+  "model": "mlx/Qwen3-4B-Instruct-2507-4bit@50d4277-mlx-lm0.32.2-t0",
+  "results": [
+    {
+      "id": "v01-notes",
+      "calls": 1,
+      "action": "report",
+      "extracted": {
+        "device": "",
+        "site": "东侧会议室｜N112",
+        "symptom": "网络不通（线已插）"
+      },
+      "missing": [],
+      "conflict": false,
+      "aligned": {
+        "device": "",
+        "site": "东侧会议室｜N112",
+        "symptom": "网络不通（线已插）"
+      },
+      "blocked": [
+        "device"
+      ],
+      "other_blockers": 0
+    },
+    {
+      "id": "v04-notes",
+      "calls": 1,
+      "action": "report",
+      "extracted": {
+        "device": "",
+        "site": "收货口 S521",
+        "symptom": "扫码没提示音"
+      },
+      "missing": [
+        "device"
+      ],
+      "conflict": false,
+      "aligned": {
+        "device": "",
+        "site": "收货口 S521",
+        "symptom": "扫码没提示音"
+      },
+      "blocked": [
+        "device"
+      ],
+      "other_blockers": 0
+    },
+    {
+      "id": "v05-notes",
+      "calls": 1,
+      "action": "report",
+      "extracted": {
+        "device": "",
+        "site": "南门/F899",
+        "symptom": "刷了两次都显示权限不足"
+      },
+      "missing": [],
+      "conflict": false,
+      "aligned": {
+        "device": "",
+        "site": "南门/F899",
+        "symptom": "刷了两次都显示权限不足"
+      },
+      "blocked": [
+        "device"
+      ],
+      "other_blockers": 0
+    },
+    {
+      "id": "v01-partials",
+      "calls": 1,
+      "action": "report",
+      "extracted": {
+        "device": "N112",
+        "site": "路由器背面",
+        "symptom": "网络不通"
+      },
+      "missing": [],
+      "conflict": false,
+      "aligned": {
+        "device": "N112",
+        "site": "路由器背面",
+        "symptom": "网络不通"
+      },
+      "blocked": [
+        "site"
+      ],
+      "other_blockers": 0
+    },
+    {
+      "id": "v04-partials",
+      "calls": 1,
+      "action": "report",
+      "extracted": {
+        "device": "S521",
+        "site": "收货口",
+        "symptom": "什么现象暂时说不上来"
+      },
+      "missing": [],
+      "conflict": false,
+      "aligned": {
+        "device": "S521",
+        "site": "收货口",
+        "symptom": "什么现象暂时说不上来"
+      },
+      "blocked": [
+        "symptom"
+      ],
+      "other_blockers": 0
+    },
+    {
+      "id": "v01-mixed",
+      "calls": 1,
+      "action": "report",
+      "extracted": {
+        "device": "e721",
+        "site": "东侧会议室 N112",
+        "symptom": "无论插哪个口都无法联网"
+      },
+      "missing": [],
+      "conflict": false,
+      "aligned": {
+        "device": "N112",
+        "site": "东侧会议室",
+        "symptom": "无论插哪个口都无法联网"
+      },
+      "blocked": [],
+      "other_blockers": 0
+    },
+    {
+      "id": "v04-mixed",
+      "calls": 1,
+      "action": "report",
+      "extracted": {
+        "device": "",
+        "site": "收货口，S521",
+        "symptom": "不响，屏上 E194"
+      },
+      "missing": [],
+      "conflict": false,
+      "aligned": {
+        "device": "",
+        "site": "收货口，S521",
+        "symptom": "不响，屏上 E194"
+      },
+      "blocked": [
+        "device"
+      ],
+      "other_blockers": 0
+    },
+    {
+      "id": "02-ready",
+      "calls": 2,
+      "error": "ai_invalid_plan"
+    }
+  ]
+}

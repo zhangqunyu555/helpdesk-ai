@@ -1,0 +1,36 @@
+{
+  "revision": "9e00967d159ba665ded7afc91ebd13f17d4fa6b5",
+  "model": "mlx/Qwen3-4B-Instruct-2507-4bit@50d4277-mlx-lm0.32.2-t0",
+  "browser": "Chrome (Playwright)",
+  "setup": "One disposable SQLite demo, lexical manuals, two isolated requester pages and a staff page, one local model server",
+  "synthetic": true,
+  "source": "frontend/scripts/verify-local-model.cjs",
+  "result": {
+    "steps": [
+      {
+        "browser_ms": 2870,
+        "api_ms": 2829.42,
+        "tokens": 374,
+        "model_calls": 1,
+        "tool_calls": 0,
+        "blockers": 1,
+        "citations": 0,
+        "saved": false
+      },
+      {
+        "browser_ms": 4445,
+        "api_ms": 4400.28,
+        "tokens": 751,
+        "model_calls": 2,
+        "tool_calls": 1,
+        "blockers": 0,
+        "citations": 1,
+        "saved": true
+      }
+    ],
+    "confirms": 1,
+    "resolved": true,
+    "history": true,
+    "frontendErrors": []
+  }
+}

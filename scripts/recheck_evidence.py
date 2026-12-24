@@ -6,6 +6,7 @@ import json
 import re
 import sys
 import tempfile
+from collections import Counter
 from pathlib import Path
 from zipfile import ZipFile
 
@@ -160,20 +161,7 @@ def verify_run(folder):
         check(sql["tickets"] == sql["sources"] == sql["receipts"] == sql["confirmed"])
         check(not sql["broken_links"] and summary["pending_drafts"] >= summary["saved"])
     elif name.startswith("cluster-"):
-        data = read("rows")
-        for stage in ("burst", "paced"):
-            check(
-                stats([r for r in data["generations"] if r["stage"] == stage])
-                == summary[stage]
-            )
-        check(stats(data["searches"]) == summary["read_only_search"])
-        check(
-            summary["burst"]["sent"] == summary["rounds"] * summary["offered_per_round"]
-        )
-        check(
-            set(summary["sql"].values())
-            == {1 + summary["burst"]["ok"] + summary["paced"]["ok"]}
-        )
+        check_cluster(read("rows"), summary)
     elif name.startswith("upgrade-"):
         data = read("sequential")
         check(compare_reads(data["before"], data["after"]) == summary["sequential"])
@@ -192,6 +180,70 @@ def verify_run(folder):
     else:
         raise ValueError("Unknown experiment: " + name)
     return summary
+
+
+def check_cluster(data, summary):
+    # An aggregate count can hide a missing user if someone else was retried twice.
+    rows = data["generations"]
+    burst = [r for r in rows if r["stage"] == "burst"]
+    paced = [r for r in rows if r["stage"] == "paced"]
+    expected = {
+        (w, i)
+        for w in range(1, summary["rounds"] + 1)
+        for i in range(summary["offered_per_round"])
+    }
+    check(len(rows) == len(burst) + len(paced))
+    check(len(burst) == len(data["searches"]) == len(expected))
+    check({(r["wave"], r["index"]) for r in burst} == expected)
+    rejected = [r for r in burst if not r["ok"]]
+    check(len(paced) == len(rejected) and all(r["ok"] for r in paced))
+    check(
+        {(r["wave"], r["index"]) for r in rejected}
+        == {(r["wave"], r["index"]) for r in paced}
+    )
+    check(summary["rejections"] == dict(Counter(r["reason"] for r in rejected)))
+    for r in rows:
+        check(r["server"] == r["index"] % summary["processes"])
+        check(r["ok"] == (r["status"] == 200))
+    for r in rejected:
+        check(
+            (r["status"], r["reason"], r["retry_after"])
+            in {(429, "AI_CLUSTER_BUSY", "1"), (503, "ai_generation_failed", None)}
+        )
+    check(all(r["ok"] and r["status"] == 200 for r in data["searches"]))
+    for key, records in (
+        ("burst", burst),
+        ("paced", paced),
+        ("read_only_search", data["searches"]),
+    ):
+        check(stats(records) == summary[key])
+    used = [r["tokens"] for r in rows if r["tokens"] is not None]
+    check(len(used) == summary["rows_with_usage"])
+    check(
+        summary["measured_tokens"]
+        == (sum(used) if summary["mode"] == "local-model" else None)
+    )
+    provider = summary["provider"]
+    check(
+        not provider["failed"]
+        and provider["offered"] == provider["limited"] + provider["accepted"]
+    )
+    check(
+        provider["accepted"] >= len(expected)
+        and summary["peak_accepted_at_provider"] <= summary["provider_limit"]
+    )
+    check(
+        set(summary["sql"])
+        == {
+            "tickets",
+            "drafts",
+            "distinct_sources",
+            "receipts",
+            "ticket_events",
+            "confirmed",
+        }
+    )
+    check(set(summary["sql"].values()) == {1 + len(expected)})
 
 
 def validate_pairs(results):
@@ -240,6 +292,7 @@ def validate_pairs(results):
         (
             "cluster-local",
             (
+                "harness",
                 "processes",
                 "mode",
                 "model",
@@ -251,6 +304,7 @@ def validate_pairs(results):
         (
             "cluster-scripted",
             (
+                "harness",
                 "processes",
                 "mode",
                 "synthetic_burst_delay_s",
@@ -314,6 +368,81 @@ def reproduce(folder, names):
     return results
 
 
+def check_role_replay(record, cases):
+    rows = record["results"]
+    check(len(rows) == len(cases) and {r["id"] for r in rows} == set(cases))
+    check(record["tickets"] == 0 and record["model_calls"] > 0)
+    saved = 0
+    for row in rows:
+        case = cases[row["id"]]
+        check(row["confirmation"] == f"设备编号是 {case['device']}。")
+        for key in ("first", "plain", "resumed"):
+            step = row[key]
+            if not step.get("saved"):
+                check(not step.get("fields") and not step.get("roles_match"))
+                continue
+            saved += 1
+            check(type(step.get("roles_match")) is bool)
+            fields = step.get("fields") or {}
+            check(
+                all(
+                    v in case["message"] or v == "[nonliteral]" for v in fields.values()
+                )
+            )
+            check(
+                step["roles_match"]
+                == (fields == {k: case[k] for k in ("site", "device")})
+            )
+    check(record["drafts"] == saved)
+
+
+def check_supplements(base):
+    from scripts.inspect_plan import examples
+    from scripts.inspect_resume import CASES
+
+    def load(name):
+        data = json.loads((base / (name + ".json")).read_bytes())
+        check(data["synthetic"] and re.fullmatch("[a-f0-9]{40}", data["revision"]))
+        return data
+
+    examples_by_id = examples()
+    cases = {k: examples_by_id[k] for k in CASES}
+    diagnostic = load("field-diagnosis")
+    check({r["id"] for r in diagnostic["results"]} == set(examples_by_id))
+    for label in ("field-repair", "field-roles-before", "field-roles-after"):
+        record = load(label)
+        check(record["model"] == diagnostic["model"])
+        if label == "field-repair":
+            check(
+                {r["id"] for r in record["results"]} == set(cases)
+                and not record["tickets"]
+            )
+        else:
+            check_role_replay(record, cases)
+    for name in ("browser", "browser-hybrid"):
+        item = load(name)
+        check(item["model"] == diagnostic["model"])
+        result = item["result"]
+        check(
+            result["confirms"] == 1
+            and result["resolved"]
+            and result["history"]
+            and not result["frontendErrors"]
+        )
+        a, b = result["steps"]
+        check(a["blockers"] and not a["saved"] and b["saved"] and b["citations"])
+        check(all(step["tokens"] > 0 and step["model_calls"] > 0 for step in (a, b)))
+        if name == "browser-hybrid":
+            check([r["method"] for r in result["searches"]] == ["hybrid", "lexical"])
+            check(
+                all(
+                    not r["model_calls"] and r["first"] == "alpha-network"
+                    for r in result["searches"]
+                )
+            )
+            check(result["reference"]["citations"] and not result["reference"]["saved"])
+
+
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument(
@@ -336,7 +465,10 @@ def main():
         for name, value in computed.items():
             check(json.loads((base / "runs" / (name + ".json")).read_bytes()) == value)
             print("ok", name)
-        print(f"Verified {len(names)} runs against {len(computed)} reports")
+        check_supplements(base)
+        print(
+            f"Verified {len(names)} runs against {len(computed)} reports and checked supplemental examples"
+        )
 
 
 if __name__ == "__main__":

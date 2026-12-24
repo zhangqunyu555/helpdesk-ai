@@ -1,0 +1,112 @@
+{
+  "synthetic": true,
+  "scope": "Four synthetic equipment failures replayed with opt-in memory in temporary SQLite. Explicit confirmation only. No submitted ticket.",
+  "source": "scripts/inspect_resume.py",
+  "revision": "af90444d16542868a40275e4eda970abe6316411",
+  "model": "mlx/Qwen3-4B-Instruct-2507-4bit@50d4277-mlx-lm0.32.2-t0",
+  "results": [
+    {
+      "id": "v01-notes",
+      "confirmation": "设备编号是 N112。",
+      "first": {
+        "saved": false,
+        "contains_facts": false,
+        "roles_match": false,
+        "requested_evidence": null,
+        "questions": 1
+      },
+      "plain": {
+        "saved": false,
+        "contains_facts": false,
+        "roles_match": false,
+        "requested_evidence": null,
+        "questions": 2
+      },
+      "resumed": {
+        "saved": true,
+        "contains_facts": true,
+        "roles_match": false,
+        "requested_evidence": null,
+        "questions": 0
+      }
+    },
+    {
+      "id": "v04-notes",
+      "confirmation": "设备编号是 S521。",
+      "first": {
+        "saved": false,
+        "contains_facts": false,
+        "roles_match": false,
+        "requested_evidence": null,
+        "questions": 1
+      },
+      "plain": {
+        "saved": false,
+        "contains_facts": false,
+        "roles_match": false,
+        "requested_evidence": null,
+        "questions": 2
+      },
+      "resumed": {
+        "saved": true,
+        "contains_facts": true,
+        "roles_match": true,
+        "requested_evidence": null,
+        "questions": 0
+      }
+    },
+    {
+      "id": "v05-notes",
+      "confirmation": "设备编号是 F899。",
+      "first": {
+        "saved": false,
+        "contains_facts": false,
+        "roles_match": false,
+        "requested_evidence": null,
+        "questions": 1
+      },
+      "plain": {
+        "saved": false,
+        "contains_facts": false,
+        "roles_match": false,
+        "requested_evidence": null,
+        "questions": 2
+      },
+      "resumed": {
+        "saved": true,
+        "contains_facts": true,
+        "roles_match": false,
+        "requested_evidence": null,
+        "questions": 0
+      }
+    },
+    {
+      "id": "v04-mixed",
+      "confirmation": "设备编号是 S521。",
+      "first": {
+        "saved": false,
+        "contains_facts": false,
+        "roles_match": false,
+        "requested_evidence": false,
+        "questions": 1
+      },
+      "plain": {
+        "saved": false,
+        "contains_facts": false,
+        "roles_match": false,
+        "requested_evidence": false,
+        "questions": 2
+      },
+      "resumed": {
+        "saved": true,
+        "contains_facts": true,
+        "roles_match": true,
+        "requested_evidence": true,
+        "questions": 0
+      }
+    }
+  ],
+  "drafts": 4,
+  "tickets": 0,
+  "model_calls": 12
+}

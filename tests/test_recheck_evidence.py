@@ -170,3 +170,105 @@ def test_retrieval_comparison_rejects_planner_or_model_changes():
             base,
             {**candidate, "app": {"guarded.py": "new", "embeddings.py": "B"}},
         )
+
+
+def test_recompute_role_check_from_confirmed_input_and_saved_header():
+    from scripts.recheck_evidence import check_role_replay
+
+    cases = {"abc": {"device": "X33", "site": "南门", "message": "南门/X33 断网"}}
+    result = {
+        "id": "abc",
+        "confirmation": "设备编号是 X33。",
+        "first": {"saved": False},
+        "plain": {"saved": False},
+        "resumed": {
+            "saved": True,
+            "roles_match": False,
+            "fields": {"site": "南门/X33", "device": "X33"},
+        },
+    }
+    record = {"results": [result], "drafts": 1, "tickets": 0, "model_calls": 3}
+    check_role_replay(record, cases)
+    for change in (
+        {"confirmation": "设备编号是 X34。"},
+        {"resumed": {**result["resumed"], "roles_match": True}},
+        {"resumed": {**result["resumed"], "fields": {"device": "X33", "site": "北门"}}},
+        {"plain": {"saved": True}},
+    ):
+        with pytest.raises(ValueError):
+            check_role_replay({**record, "results": [{**result, **change}]}, cases)
+    for change in (
+        {"drafts": 0},
+        {"tickets": 1},
+        {"results": []},
+        {"results": [result, result]},
+    ):
+        with pytest.raises(ValueError):
+            check_role_replay({**record, **change}, cases)
+
+
+def test_pair_each_delayed_generation_with_its_original_user_and_wave():
+    from scripts.benchmarks.load import stats
+    from scripts.recheck_evidence import check_cluster
+
+    good = {"status": 200, "ms": 1200, "ok": True}
+    success = dict(
+        good,
+        stage="burst",
+        wave=1,
+        index=0,
+        server=0,
+        tokens=100,
+        reason=None,
+        retry_after=None,
+    )
+    rejected = dict(
+        success,
+        index=1,
+        server=1,
+        status=429,
+        ok=False,
+        tokens=None,
+        reason="AI_CLUSTER_BUSY",
+        retry_after="1",
+    )
+    retried = dict(success, index=1, server=1, stage="paced")
+    data = {"generations": [success, rejected, retried], "searches": [good, good]}
+    summary = {
+        "mode": "local-model",
+        "rounds": 1,
+        "offered_per_round": 2,
+        "processes": 2,
+        "provider_limit": 1,
+        "peak_accepted_at_provider": 1,
+        "provider": {"accepted": 2, "limited": 0, "offered": 2, "failed": 0},
+        "burst": stats([success, rejected]),
+        "paced": stats([retried]),
+        "read_only_search": stats(data["searches"]),
+        "measured_tokens": 200,
+        "rows_with_usage": 2,
+        "rejections": {"AI_CLUSTER_BUSY": 1},
+        "sql": {
+            "confirmed": 3,
+            "distinct_sources": 3,
+            "drafts": 3,
+            "receipts": 3,
+            "ticket_events": 3,
+            "tickets": 3,
+        },
+    }
+    check_cluster(data, summary)
+    for i, changes in [
+        (2, {"index": 0, "server": 0}),
+        (2, {"wave": 2}),
+        (1, {"retry_after": None}),
+        (0, {"tokens": 0}),
+    ]:
+        rows = data["generations"].copy()
+        rows[i] = dict(rows[i], **changes)
+        with pytest.raises(ValueError):
+            check_cluster(dict(data, generations=rows), summary)
+    with pytest.raises(ValueError):
+        check_cluster(
+            data, dict(summary, provider=dict(summary["provider"], offered=3))
+        )
