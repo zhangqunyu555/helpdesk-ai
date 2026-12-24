@@ -12,6 +12,28 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 MAX_BODY = 2_000_000
 
 
+class Calls(list):
+    """Wait for the local meter after application timeouts, outside response latency."""
+
+    def __init__(self):
+        super().__init__()
+        self.changed = threading.Condition()
+
+    def finish(self, item, started):
+        with self.changed:
+            item["ms"] = round((time.perf_counter() - started) * 1000, 2)
+            self.changed.notify_all()
+
+    def settle(self, first):
+        with self.changed:
+            if not self.changed.wait_for(
+                lambda: all("ms" in item for item in self[first:]), timeout=100
+            ):
+                raise TimeoutError(
+                    "Local meter did not settle. Check inference before resuming."
+                )
+
+
 @contextmanager
 def meter(port):
     """Count usage even when schema validation fails after a provider responds.
@@ -20,7 +42,7 @@ def meter(port):
     forwarding, so a timeout never shifts an earlier call onto a later case.
     """
     credential = secrets.token_urlsafe(32)
-    calls = []
+    calls = Calls()
 
     class Handler(BaseHTTPRequestHandler):
         def log_message(self, *args):
@@ -40,7 +62,7 @@ def meter(port):
             info = {"status": "transport_error", "input": None, "output": None}
             calls.append(info)
             start = time.perf_counter()
-            conn = http.client.HTTPConnection("127.0.0.1", port, timeout=22)
+            conn = http.client.HTTPConnection("127.0.0.1", port, timeout=90)
             try:
                 payload = self.rfile.read(size)
                 conn.request(
@@ -83,8 +105,8 @@ def meter(port):
                 except OSError:
                     pass
             finally:
-                info["ms"] = round((time.perf_counter() - start) * 1000, 2)
                 conn.close()
+                calls.finish(info, start)
 
     with ThreadingHTTPServer(("127.0.0.1", 0), Handler) as server:
         thread = threading.Thread(target=server.serve_forever, daemon=True)

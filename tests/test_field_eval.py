@@ -134,3 +134,58 @@ def test_usage_meter_does_not_forward_credentials_and_missing_counts_stay_unknow
             thread.join(timeout=3)
     assert forwarded == [("/v1/chat/completions", None)] * 2
     assert os.environ["OPENAI_API_KEY"] == "must-not-forward"
+
+
+def test_slow_provider_usage_belongs_to_timed_out_request(monkeypatch):
+    import os
+    from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+    from threading import Event, Thread
+
+    import httpx
+    import pytest
+
+    from scripts.benchmarks.loopback import meter, totals
+
+    entered, release = Event(), Event()
+
+    class Slow(BaseHTTPRequestHandler):
+        def do_POST(self):
+            self.rfile.read(int(self.headers["content-length"]))
+            entered.set()
+            if not release.wait(5):
+                return
+            body = b'{"usage":{"prompt_tokens":121,"completion_tokens":74}}'
+            self.send_response(200)
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+    with ThreadingHTTPServer(("127.0.0.1", 0), Slow) as server:
+        thread = Thread(target=server.serve_forever, daemon=True)
+        thread.start()
+        try:
+            with (
+                meter(server.server_port) as calls,
+                httpx.Client(trust_env=False) as client,
+            ):
+                endpoint = os.environ["OPENAI_BASE_URL"] + "/chat/completions"
+                key = os.environ["OPENAI_API_KEY"]
+                with pytest.raises(httpx.ReadTimeout):
+                    client.post(
+                        endpoint,
+                        headers={"Authorization": "Bearer " + key},
+                        json={},
+                        timeout=0.3,
+                    )
+                assert entered.wait(3)
+                assert totals(calls)["tokens"] is None
+                release.set()
+                calls.settle(0)
+                assert len(calls) == 1
+                assert totals(calls)["tokens"] == 195
+                assert calls[0]["status"] == 200
+                assert calls[0]["ms"] > 0
+        finally:
+            release.set()
+            server.shutdown()
+            thread.join(timeout=2)

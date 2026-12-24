@@ -169,6 +169,11 @@ async def run(opts, root):
             except DomainError as exc:
                 error = exc.code
             elapsed = round((time.perf_counter() - began) * 1000, 2)
+            # Charge any late completion to the correct case. Never turn a timeout
+            # into success or add the meter's waiting time to service latency.
+            if opts.port:
+                await asyncio.to_thread(calls.settle, start)
+            settled_ms = round((time.perf_counter() - began) * 1000, 2)
             used = calls[start:]
             checks = assess(case, result)
             record = {
@@ -176,6 +181,7 @@ async def run(opts, root):
                 "family": case["family"],
                 "expected": case["expected"],
                 "ms": elapsed,
+                "meter_settle_ms": round(settled_ms - elapsed, 2),
                 "error": error,
                 "checks": checks,
                 "draft": bool((result or {}).get("draft")),
