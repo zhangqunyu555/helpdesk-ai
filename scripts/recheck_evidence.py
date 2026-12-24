@@ -62,6 +62,28 @@ def header_matches(rows):
     return counts
 
 
+def mixed_dispatch(rows):
+    """Extra, post-hoc measure. Keep the original text/citation score intact."""
+    exact = passed = 0
+    mismatch = []
+    for row in rows:
+        if not row["saved"]:
+            continue
+        task = row["case"]
+        # The measured record joins the title, a newline, and the description.
+        header = row["text"].partition("\n")[2].partition("\n")[0]
+        if header == f"设备 {task['device']} · 地点 {task['site']}":
+            exact += 1
+            passed += int(row["ok"])
+        else:
+            mismatch.append(row["i"])
+    return {
+        "precise_headers": exact,
+        "passed_with_precise_header": passed,
+        "saved_mismatch_indices": mismatch,
+    }
+
+
 def verify_run(folder):
     name = folder.name
 
@@ -177,6 +199,7 @@ def verify_run(folder):
         check_observations(summary, raw["observations"])
         check(summary["synthetic"] and summary["mode"] == "local-model")
         expected = verify_window(raw, summary["seconds"])
+        summary["dispatch"] = mixed_dispatch(raw["ai"])
         check(all(summary[k] == v for k, v in expected.items()))
         sql = summary["sql"]
         check(sql["tickets"] == sql["sources"] == sql["receipts"] == sql["confirmed"])
@@ -350,6 +373,14 @@ def validate_pairs(results):
         ),
     ):
         a, b = comparison + "-before", comparison + "-after"
+        if comparison == "combined" and "combined-fixed" in results:
+            check(a in results and b in results)
+            fixed = results["combined-fixed"]
+            check(
+                fixed["revision"]
+                not in {results[a]["revision"], results[b]["revision"]}
+            )
+            check(all(fixed[k] == results[b][k] for k in keys))
         if a in results or b in results:
             check(a in results and b in results)
             check(all(results[a][k] == results[b][k] for k in keys))

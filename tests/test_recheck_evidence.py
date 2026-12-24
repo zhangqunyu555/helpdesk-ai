@@ -89,6 +89,21 @@ def test_combined_pair_must_compare_the_same_workload():
     }
     b = {**a, "revision": "new"}
     validate_pairs({"combined-before": a, "combined-after": b})
+    fixed = {**b, "revision": "fixed"}
+    validate_pairs({"combined-before": a, "combined-after": b, "combined-fixed": fixed})
+    with pytest.raises(ValueError):
+        validate_pairs({"combined-fixed": fixed})
+    with pytest.raises(ValueError):
+        validate_pairs({"combined-before": a, "combined-after": b, "combined-fixed": b})
+    with pytest.raises(ValueError):
+        validate_pairs(
+            {
+                "combined-before": a,
+                "combined-after": b,
+                "combined-fixed": {**fixed, "harness": "different"},
+            }
+        )
+
     for key, value in (
         ("seconds", 60),
         ("model", "different"),
@@ -339,3 +354,31 @@ def test_followup_comparison_keeps_the_full_intermediate_run_and_measurement_cod
     del valid["continuation-tuned"]
     with pytest.raises(ValueError):
         validate_pairs(valid)
+
+
+def test_mixed_dispatch_checks_fields_not_original_text_or_ticket_intent():
+    from scripts.combined import incident
+    from scripts.recheck_evidence import mixed_dispatch
+
+    task = incident(6)
+    ok = {
+        "case": task,
+        "ok": True,
+        "saved": True,
+        "i": 6,
+        "text": "A202 · 频繁断网\n设备 A202 · 地点 分拣台\n\n报修人原文\n"
+        + task["message"],
+    }
+    wrong = {
+        **ok,
+        "i": 7,
+        "text": "分拣台的 A202 · 频繁断网\n设备 分拣台的 A202 · 地点 A202\n\n报修人原文\n"
+        + task["message"],
+    }
+    missing = {"i": 8, "case": task, "ok": False, "saved": False}
+    unsupported = {**ok, "i": 9, "ok": False}
+    assert mixed_dispatch([ok, wrong, missing, unsupported]) == {
+        "precise_headers": 2,
+        "passed_with_precise_header": 1,
+        "saved_mismatch_indices": [7],
+    }
