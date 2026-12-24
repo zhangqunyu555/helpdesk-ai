@@ -101,3 +101,38 @@ def test_profile_diagnostic_keeps_the_same_message_and_changes_only_the_boundary
         assert old == {"message": case["message"]}
         assert old_rules != new_rules and new == {**old, "latest": case["latest"]}
     assert "按一次字母会输入两遍" in separated["B492-B114"]["latest"]
+
+
+def test_diagnostic_measures_punctuation_difference_without_echoing_other_text():
+    from scripts.inspect_plan import profile_examples
+
+    cases = profile_examples("punctuation")
+    assert list(cases) == ["P037-B101", "H617-B110", "L240-B111", "B492-B114"]
+    for name, case in cases.items():
+        device, site = name.split("-")
+        message = case["message"]
+        latest = case["latest"]
+        symptom = latest.split("。")[0]
+        fields = Plan(
+            action="report",
+            device=device,
+            site=site,
+            symptom=symptom + ".",
+            conflict=False,
+            missing=[],
+        )
+        result = explain(message, fields, latest=latest)
+        assert result["matches_except_final_stop"]
+        assert result["extracted"]["symptom"] == "[nonliteral]"
+        assert result["blocked"] == ["symptom"]
+        assert "matches_except_final_stop" not in explain(message, fields)
+        for replacement in (
+            symptom,
+            symptom + "。",
+            "non-source-text.",
+            symptom[1:] + ".",
+        ):
+            fields.symptom = replacement
+            result = explain(message, fields, latest=latest)
+            assert not result["matches_except_final_stop"]
+            assert "non-source-text" not in json.dumps(result)

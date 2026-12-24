@@ -39,22 +39,25 @@ def examples():
 
 
 def profile_examples(mode):
-    """A prior miss, two controls, and a second area code for each."""
+    """Selected observed misses and controls, fixed across replays."""
+    diagnostic = mode == "punctuation"
+    indices = (1, 10, 11, 14) if diagnostic else (14, 3, 19)
+    areas = ("B",) if diagnostic else ("B", "A")
     cases = {}
-    for i in (14, 3, 19):
+    for i in indices:
         product = scenarios.PRODUCTS[i]
-        for prefix in ("B", "A"):
+        for prefix in areas:
             area = f"{prefix}{100 + i}"
             text = f"{product.symptom}。请帮忙写报修草稿。"
             message = f"本次选用设备 {product.device}，位置 {area}。\n{text}"
             cases[f"{product.device}-{area}"] = {
                 "message": message,
-                "latest": text if mode == "separate" else message,
+                "latest": message if mode == "joined" else text,
             }
     return cases
 
 
-def explain(message, plan):
+def explain(message, plan, *, latest=None):
     def literals(values):
         return {
             key: value if value in message else "[nonliteral]"
@@ -64,7 +67,7 @@ def explain(message, plan):
 
     aligned = guarded._align_device(plan, message, None)
     issues = guarded._blockers(aligned, message, None, [message])
-    return {
+    result = {
         "action": plan.action,
         "extracted": literals(plan),
         "missing": plan.missing,
@@ -75,6 +78,13 @@ def explain(message, plan):
         ],
         "other_blockers": len(set(issues) - set(guarded.QUESTIONS.values())),
     }
+    if latest is not None:
+        # Measure raw planner output, before any symptom correction.
+        first, stop, _ = latest.strip().partition("。")
+        result["matches_except_final_stop"] = bool(
+            first and stop and plan.symptom == first + "."
+        )
+    return result
 
 
 async def inspect(port, profiles=None):
@@ -112,7 +122,11 @@ async def inspect(port, profiles=None):
                         [],
                         None,
                     )
-                result = explain(message, plan)
+                result = explain(
+                    message,
+                    plan,
+                    latest=case["latest"] if profiles == "punctuation" else None,
+                )
             except DomainError as error:
                 result = {"error": error.code}
             await asyncio.to_thread(calls.settle, first)
@@ -131,8 +145,8 @@ if __name__ == "__main__":
     )
     cli.add_argument(
         "--profiles",
-        choices=("joined", "separate"),
-        help="Compare the same six synthetic inputs with or without a distinct current user message",
+        choices=("joined", "separate", "punctuation"),
+        help="Compare six inputs with/without a distinct user turn, or diagnose four sentence endings",
     )
     opt = cli.parse_args()
     if not 1024 <= opt.port <= 65535:
