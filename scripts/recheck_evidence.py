@@ -683,7 +683,7 @@ def check_supplements(base):
             )
         else:
             check_role_replay(record, cases)
-    for name in ("browser", "browser-hybrid", "browser-confirmed"):
+    for name in ("browser", "browser-hybrid", "browser-confirmed", "browser-final"):
         item = load(name)
         check(item["model"] == diagnostic["model"])
         check_browser(name, item["result"])
@@ -709,6 +709,26 @@ def check_browser(name, result):
         )
         check(result["reference"]["citations"] and not result["reference"]["saved"])
         generations.append(result["reference"])
+    if name == "browser-final":
+        spot = result.get("spot")
+        check(
+            spot
+            and spot["warning"]
+            == "以下为相近手册的候选原文，请先核对设备型号和故障现象。"
+        )
+        clarify, label = spot["clarify"], spot["label"]
+        check(
+            clarify["issue"] == "请说明实际观察到的故障现象。"
+            and clarify["blockers"] == 1
+            and not clarify["saved"]
+        )
+        check(label["saved"] and not label["blockers"] and label["original_in_editor"])
+        check(
+            label["header"] == "设备 R801 盘点手持机 · 地点 库区 B206"
+            and label["title"].startswith("R801 盘点手持机 · ")
+            and "清单变空" in label["title"]
+        )
+        generations.extend([clarify, label])
     check(
         all(
             step["tokens"] > 0
@@ -718,7 +738,7 @@ def check_browser(name, result):
             for step in generations
         )
     )
-    if name == "browser-confirmed":
+    if name in {"browser-confirmed", "browser-final"}:
         check(
             result.get("dispatch")
             == {

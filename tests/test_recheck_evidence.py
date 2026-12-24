@@ -576,3 +576,41 @@ def test_pool_comparison_keeps_same_server_and_arrival_plan():
     ):
         with pytest.raises(ValueError):
             validate_pairs(bad)
+
+
+def test_browser_review_checks_the_printed_warning_and_editable_label():
+    import json
+    from pathlib import Path
+
+    from scripts.recheck_evidence import check_browser
+
+    result = json.loads(
+        (
+            Path(__file__).resolve().parents[1] / "docs/evidence/browser-confirmed.json"
+        ).read_bytes()
+    )["result"]
+    with pytest.raises(ValueError):
+        check_browser("browser-final", result)
+    a, b = result["steps"]
+    latest = {
+        "warning": "以下为相近手册的候选原文，请先核对设备型号和故障现象。",
+        "clarify": {**a, "issue": "请说明实际观察到的故障现象。"},
+        "label": {
+            **b,
+            "header": "设备 R801 盘点手持机 · 地点 库区 B206",
+            "title": "R801 盘点手持机 · 同步后清单变空",
+            "original_in_editor": True,
+        },
+    }
+    check_browser("browser-final", {**result, "spot": latest})
+    for bad in (
+        {"warning": "请核对"},
+        {"clarify": {**latest["clarify"], "saved": True}},
+        {"clarify": {**latest["clarify"], "issue": "请补充设备所在的地点或区域。"}},
+        {"label": {**latest["label"], "title": "盘点手持机"}},
+        {"label": {**latest["label"], "header": "设备 盘点手持机 · 地点 R801"}},
+        {"label": {**latest["label"], "original_in_editor": False}},
+        {"label": {**latest["label"], "api_ms": 0}},
+    ):
+        with pytest.raises(ValueError):
+            check_browser("browser-final", {**result, "spot": {**latest, **bad}})

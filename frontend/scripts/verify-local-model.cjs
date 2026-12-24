@@ -65,7 +65,7 @@ run(
     }
     const pc = await login(1440, "报修人");
     const searches = [];
-    let reference;
+    let reference, spot;
     if (encoder) {
       for (const [query, method, label] of [
         [
@@ -118,7 +118,63 @@ run(
       assert.equal(advice.citations[0]?.source_id, "alpha-network");
       assert(advice.citations[0].quote.includes("网络指示灯"));
       await pc.locator(".evidence blockquote").last().waitFor();
+      const warning = "以下为相近手册的候选原文，请先核对设备型号和故障现象。";
+      assert(advice.answer.includes(warning));
+      await pc
+        .locator(".ai-answer [role=status]")
+        .filter({ hasText: warning })
+        .waitFor();
       reference = steps.pop();
+      await shot(pc, "model-candidate");
+
+      // Independent synthetic reports. Exercise the actual editors at a narrow
+      // viewport, outside the opt-in memory flow below. Neither is confirmed.
+      const narrow = await login(390, "报修人");
+      const missing = await generate(
+        narrow,
+        "群里还有谁知道后期机房那台 C604 样片拷贝器 怎么了？只收到编号和地点，没听到具体现象。我要报修。",
+      );
+      const issue = "请说明实际观察到的故障现象。";
+      assert.equal(missing.draft, null);
+      assert.deepEqual(missing.blocking_issues, [issue]);
+      await waitText(narrow, issue);
+      assert.equal(await narrow.getByLabel("工单标题").inputValue(), "");
+      const clarify = { ...steps.pop(), issue };
+
+      await button(narrow, "新建草稿").click();
+      const original =
+        "帮我报修，库区 B206，R801 盘点手持机。同步后清单变空，刚才又发生了一次，把它写进草稿。";
+      const labelled = await generate(narrow, original);
+      const expectedHeader = "设备 R801 盘点手持机 · 地点 库区 B206";
+      assert.equal(labelled.draft?.description.split("\n")[0], expectedHeader);
+      assert.match(labelled.draft.title, /^R801 盘点手持机 · .*清单变空/);
+      const title = narrow.getByLabel("工单标题"),
+        details = narrow.getByLabel("故障详情");
+      await narrow.waitForFunction(
+        (value) => document.querySelector(".draft-card input")?.value === value,
+        labelled.draft.title,
+      );
+      assert.equal(await title.inputValue(), labelled.draft.title);
+      assert.equal(await details.inputValue(), labelled.draft.description);
+      assert.equal(await details.isEditable(), true);
+      assert((await details.inputValue()).endsWith(original));
+      assert(
+        await narrow.evaluate(
+          () => document.documentElement.scrollWidth <= innerWidth,
+        ),
+      );
+      await shot(narrow, "model-distinct-label");
+      spot = {
+        warning,
+        clarify,
+        label: {
+          ...steps.pop(),
+          title: await title.inputValue(),
+          header: expectedHeader,
+          original_in_editor: true,
+        },
+      };
+      await narrow.close();
     }
     await pc.locator(".memory-panel summary").click();
     await pc.getByLabel("暂存需要追问的描述").check();
@@ -201,7 +257,7 @@ run(
     console.log(
       JSON.stringify({
         steps,
-        ...(encoder ? { searches, reference } : {}),
+        ...(encoder ? { searches, reference, spot } : {}),
         confirms,
         dispatch: {
           header,
