@@ -272,3 +272,31 @@ def test_pair_each_delayed_generation_with_its_original_user_and_wave():
         check_cluster(
             data, dict(summary, provider=dict(summary["provider"], offered=3))
         )
+
+
+def test_precise_incident_location_is_scored_separately_from_content():
+    from scripts.recheck_evidence import header_matches
+
+    rows = [
+        {
+            "device": "N112",
+            "actions": [
+                {
+                    "action": "resume",
+                    "draft": {
+                        "description": "设备 N112 · 地点 在东侧会议室\n接上网线后也无法联网"
+                    },
+                },
+                {
+                    "action": "profile",
+                    "draft": {
+                        "description": "设备 N112 · 地点 B100\n接上网线后也无法联网"
+                    },
+                },
+                {"action": "retype", "draft": None},
+            ],
+        }
+    ]
+    assert header_matches(rows) == {"resume": 0, "profile": 1, "retype": 0}
+    rows[0]["actions"][0]["draft"]["description"] = "设备 N112 · 地点 东侧会议室\n前文"
+    assert header_matches(rows)["resume"] == 1

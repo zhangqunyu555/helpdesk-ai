@@ -83,3 +83,21 @@ def test_followup_header_is_checked_as_literal_evidence_and_never_logs_free_text
     assert "unrelated-model-data" not in json.dumps(record)
     item["description"] = "unrelated-model-data"
     assert observe(case, result)["fields"] is None
+
+
+def test_profile_diagnostic_keeps_the_same_message_and_changes_only_the_boundary():
+    from helpdesk.guarded import planning_input
+    from scripts.inspect_plan import profile_examples
+
+    joined = profile_examples("joined")
+    separated = profile_examples("separate")
+    assert len(joined) == len(separated) == 6
+    assert joined.keys() == separated.keys()
+    for key, case in separated.items():
+        assert case["message"] == joined[key]["message"]
+        assert case["latest"] == case["message"].split("\n")[1]
+        old_rules, old = planning_input(case["message"], None, joined[key]["latest"])
+        new_rules, new = planning_input(case["message"], None, case["latest"])
+        assert old == {"message": case["message"]}
+        assert old_rules != new_rules and new == {**old, "latest": case["latest"]}
+    assert "按一次字母会输入两遍" in separated["B492-B114"]["latest"]

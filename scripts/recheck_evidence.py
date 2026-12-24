@@ -44,6 +44,24 @@ def check(condition):
         raise ValueError("Measurements do not agree with reported outcomes")
 
 
+def header_matches(rows):
+    """A correct description can still have an imprecise dispatch header."""
+    from scripts.benchmarks.scenarios import PRODUCTS
+
+    counts = {"resume": 0, "retype": 0, "profile": 0}
+    for i, episode in enumerate(rows):
+        product = PRODUCTS[i]
+        check(episode["device"] == product.device)
+        for item in episode["actions"]:
+            action = item["action"]
+            if action not in counts:
+                continue
+            site = f"B{100 + i}" if action == "profile" else product.site
+            title = (item.get("draft") or {}).get("description", "").partition("\n")[0]
+            counts[action] += title == f"设备 {product.device} · 地点 {site}"
+    return counts
+
+
 def verify_run(folder):
     name = folder.name
 
@@ -66,12 +84,14 @@ def verify_run(folder):
                 item
                 == {f"p{p}": percentile([r[key] for r in rows], p) for p in (50, 95)}
             )
-    elif name == "continuation":
+    elif name in ("continuation", "continuation-tuned"):
         from scripts.continuation import audit
 
         check(summary["cases"] == 30 and summary["mode"] == "local-model")
         check(summary["processes"] == 2 and summary["synthetic"])
-        audit(read("rows"), summary)
+        episodes = read("rows")
+        audit(episodes, summary)
+        summary["header_matches"] = header_matches(episodes)
     elif name.startswith("draft-replay-"):
         from scripts.draft_replay import validate
 
@@ -247,6 +267,16 @@ def check_cluster(data, summary):
 
 
 def validate_pairs(results):
+    if "continuation-tuned" in results:
+        check("continuation" in results)
+        a, b = results["continuation"], results["continuation-tuned"]
+        check(a["revision"] != b["revision"])
+        check(
+            all(
+                a[key] == b[key]
+                for key in ("harness", "model", "mode", "processes", "cases")
+            )
+        )
     for label in ("pair", "soak-40", "gateway-peak"):
         left, right = label + "-before", label + "-after"
         if left in results or right in results:

@@ -433,6 +433,23 @@ def _withdrawn(trace):
     return {"answer": "本次操作已停止，未生成或修改草稿。"}
 
 
+def planning_input(message, existing, latest):
+    data = {"message": message}
+    if existing:
+        data["existing"] = {k: existing[k] for k in ("title", "description")}
+    rules = PLAN_RULES
+    # Only server-assembled context differs from the actual last user turn.
+    # A user may type a string that looks like a profile prefix themselves.
+    if latest != message:
+        data["latest"] = latest
+        rules += (
+            "\nmessage 是完整记录，可能包含本次选用的设备和位置。latest 是用户最后一条原话。"
+            "以最新明确的事实为准。检查 latest 有没有写出实际观察到的现象，勿将操作产生的异常结果遗漏。"
+            "site 只取地点名，保留专名，去掉引出地点的介词。"
+        )
+    return rules, data
+
+
 async def reply(
     message, existing, tools, model_factory, budget, trace, transcript, turns=None
 ):
@@ -484,13 +501,7 @@ async def reply(
             ],
         }
     model = model_factory("planner")
-    data = {"message": message}
-    if existing:
-        data["existing"] = {k: existing[k] for k in ("title", "description")}
-    rules = PLAN_RULES
-    if len(turns) > 1:
-        data["latest"] = latest
-        rules += "\nmessage 是完整记录。latest 是最后一条补充，用户已明确补齐的事实以最新原文为准。"
+    rules, data = planning_input(message, existing, latest)
     plan = await _ask(model, Plan, rules, data, budget, trace, transcript)
     if plan.action == "cancel":
         return _withdrawn(trace)

@@ -596,3 +596,31 @@ def test_confirmed_device_does_not_truncate_another_location_identifier(desk):
         memory=MemoryUse(resume_revision=first["memory"]["context_revision"]),
     )
     assert not last["draft"] and last["blocking_issues"]
+
+
+def test_opted_in_equipment_is_distinct_from_the_persons_actual_message(desk):
+    from helpdesk.memory import MemoryUse, Profile
+
+    store, _, _ = desk
+    actor = store.authenticate("alpha-user", "offline-test")
+    saved = store.memory.save(
+        actor,
+        1,
+        Profile(
+            device="X33", area="A114", consent=True, days=2, expected_revision="empty"
+        ),
+    )
+    text = "按一下按钮会触发两次。请帮我写报修草稿。"
+    model = Script({**PLAN, "site": "A114", "symptom": "按一下按钮会触发两次"})
+    assert ask(desk, model, text, memory=MemoryUse(profile_revision=saved["revision"]))[
+        "draft"
+    ]
+    selected = json.loads(model.calls[0][1].content)
+    assert selected["latest"] == text
+    assert all(k in selected["message"] for k in ("X33", "A114", text))
+    assert "revision" not in selected and saved["revision"] not in str(selected)
+
+    for independent in [text, "本次选用设备 X33，位置 A114。\n" + text]:
+        fake = Script({**PLAN, "action": "clarify", "missing": ["symptom"]})
+        ask(desk, fake, independent)
+        assert json.loads(fake.calls[0][1].content) == {"message": independent}

@@ -1,4 +1,4 @@
-"""Re-run only structured extraction and incident checks on eight synthetic examples.
+"""Re-run only structured extraction and incident checks on fixed synthetic examples.
 
 This is a fresh, deliberately selected diagnostic. It never reads a user's
 ticket, calls a business tool, or logs free-form model text.
@@ -38,6 +38,22 @@ def examples():
     }
 
 
+def profile_examples(mode):
+    """A prior miss, two controls, and a second area code for each."""
+    cases = {}
+    for i in (14, 3, 19):
+        product = scenarios.PRODUCTS[i]
+        for prefix in ("B", "A"):
+            area = f"{prefix}{100 + i}"
+            text = f"{product.symptom}。请帮忙写报修草稿。"
+            message = f"本次选用设备 {product.device}，位置 {area}。\n{text}"
+            cases[f"{product.device}-{area}"] = {
+                "message": message,
+                "latest": text if mode == "separate" else message,
+            }
+    return cases
+
+
 def explain(message, plan):
     def literals(values):
         return {
@@ -61,7 +77,7 @@ def explain(message, plan):
     }
 
 
-async def inspect(port):
+async def inspect(port, profiles=None):
     records = []
     with meter(port) as calls:
         from langchain_openai import ChatOpenAI
@@ -77,17 +93,21 @@ async def inspect(port):
             timeout=20,
             max_retries=0,
         )
-        for key, case in examples().items():
+        cases = profile_examples(profiles) if profiles else examples()
+        for key, case in cases.items():
             budget = RunBudget()
             first = len(calls)
             message = case["message"]
+            rules, data = guarded.planning_input(
+                message, None, case.get("latest", message)
+            )
             try:
                 with tracing_context(enabled=False):
                     plan = await guarded._ask(
                         model,
                         guarded.Plan,
-                        guarded.PLAN_RULES,
-                        {"message": message},
+                        rules,
+                        data,
                         budget,
                         [],
                         None,
@@ -109,7 +129,16 @@ if __name__ == "__main__":
     cli.add_argument(
         "--port", required=True, type=int, help="Trusted model on 127.0.0.1"
     )
+    cli.add_argument(
+        "--profiles",
+        choices=("joined", "separate"),
+        help="Compare the same six synthetic inputs with or without a distinct current user message",
+    )
     opt = cli.parse_args()
     if not 1024 <= opt.port <= 65535:
         cli.error("Expected a loopback port above 1023")
-    print(json.dumps(asyncio.run(inspect(opt.port)), ensure_ascii=False, indent=2))
+    print(
+        json.dumps(
+            asyncio.run(inspect(opt.port, opt.profiles)), ensure_ascii=False, indent=2
+        )
+    )
