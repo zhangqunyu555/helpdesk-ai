@@ -461,7 +461,7 @@ def validate_pairs(results):
 
 def check_revision_pair(group, left, right):
     if group != "field-transfer" and not group.startswith(
-        ("field-rerun-", "field-release-")
+        ("field-rerun-", "field-release-", "field-symptom-")
     ):
         return
     check(left["encoder"] and left["encoder"] == right["encoder"])
@@ -512,9 +512,15 @@ def reproduce(folder, names):
             else:
                 check(a["strategy"] == b["strategy"] and not a["encoder"])
             results[name] = paired
-        elif name.startswith("field-release-"):
-            split = name.removeprefix("field-release-")
+        elif name.startswith(("field-release-", "field-symptom-")):
+            split = name.rsplit("-", 1)[1]
             control = f"field-rerun-{split}-after"
+            if name.startswith("field-symptom-"):
+                control = (
+                    "field-fresh-after"
+                    if split == "fresh"
+                    else f"field-release-{split}"
+                )
             check(control in names)
             phases = (folder / control, folder / name)
             check_revision_pair(

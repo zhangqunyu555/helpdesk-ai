@@ -411,7 +411,10 @@ def test_location_review_rejects_label_drift_and_unearned_success():
         check_locations({**record, "cases": record["cases"][1:]})
 
 
-def test_final_location_run_must_match_inputs_and_change_only_planner():
+@pytest.mark.parametrize(
+    "group", ["field-release-challenge", "field-symptom-challenge"]
+)
+def test_final_location_run_must_match_inputs_and_change_only_planner(group):
     from scripts.recheck_evidence import check_revision_pair
 
     sample = {
@@ -422,14 +425,14 @@ def test_final_location_run_must_match_inputs_and_change_only_planner():
         "split": "challenge",
     }
     new = {**sample, "app": {**sample["app"], "guarded.py": "b"}}
-    check_revision_pair("field-release-challenge", sample, new)
+    check_revision_pair(group, sample, new)
     for item in (
         sample,
         {**new, "encoder": "none"},
         {**new, "app": {"guarded.py": "b", "store.py": "b"}},
     ):
         with pytest.raises(ValueError):
-            check_revision_pair("field-release-challenge", sample, item)
+            check_revision_pair(group, sample, item)
 
 
 def test_browser_recheck_requires_the_same_dispatch_after_resolution():

@@ -284,7 +284,18 @@ def test_summary_exposes_location_before_source_text_and_preserves_user_input(de
 
 @pytest.mark.parametrize(
     "uncertain",
-    ["什么现象暂时说不上来", "具体故障描述不清楚", "症状还不知道", "没弄清是什么问题"],
+    [
+        "什么现象暂时说不上来",
+        "具体故障描述不清楚",
+        "症状还不知道",
+        "没弄清是什么问题",
+        "只收到编号和地点，没听到具体现象",
+        "还没问到具体的故障表现",
+        "未收到故障描述",
+        "暂时没有了解到详细症状",
+        "还未获知具体表现",
+        "没听说具体症状",
+    ],
 )
 def test_an_explicit_unknown_is_not_a_symptom_even_if_extracted_verbatim(
     desk, uncertain
@@ -294,6 +305,46 @@ def test_an_explicit_unknown_is_not_a_symptom_even_if_extracted_verbatim(
     assert not result["draft"]
     assert any("现象" in issue for issue in result["blocking_issues"])
     assert not result["metrics"]["tool_calls"]
+
+
+@pytest.mark.parametrize(
+    "observed",
+    [
+        "没听到风扇声",
+        "没有收到任何信号",
+        "没听到异常声音但屏幕全黑",
+        "故障灯一直闪，没问到具体原因",
+    ],
+)
+def test_negative_observations_and_unknown_causes_are_still_symptoms(desk, observed):
+    result = ask(
+        desk,
+        Script({**PLAN, "symptom": observed}),
+        f"会议室的 X33 要报修，{observed}。",
+    )
+    assert result["draft"] and observed in result["draft"]["description"]
+
+
+def test_hearsay_needs_a_real_followup_before_the_first_write(desk):
+    from helpdesk.memory import MemoryUse
+
+    store, ids, _ = desk
+    first = ask(
+        desk,
+        Script({**PLAN, "symptom": "只收到编号和地点，没听到具体现象"}),
+        "同事说会议室的 X33 需要报修。只收到编号和地点，没听到具体现象。",
+        memory=MemoryUse(keep_revision="empty"),
+    )
+    assert not first["draft"] and any("现象" in x for x in first["blocking_issues"])
+    assert not store.page_drafts(ids["alpha-user"])["items"]
+    resumed = ask(
+        desk,
+        Script({**PLAN, "symptom": "没听到风扇声"}),
+        "补充一下，通电以后没听到风扇声。",
+        memory=MemoryUse(resume_revision=first["memory"]["context_revision"]),
+    )
+    assert "没听到风扇声" in resumed["draft"]["title"]
+    assert len(store.page_drafts(ids["alpha-user"])["items"]) == 1
 
 
 def test_real_observation_in_later_turn_replaces_uncertainty_about_the_symptom(desk):
