@@ -26,7 +26,7 @@ def digest(revision, name):
     return hashlib.sha256(result.stdout).hexdigest() if result.returncode == 0 else None
 
 
-def check_run(folder, driver=None):
+def _files(folder):
     manifest = folder / "manifest.json"
     record = json.loads(
         (manifest if manifest.is_file() else folder / "summary.json").read_bytes()
@@ -37,6 +37,11 @@ def check_run(folder, driver=None):
     harness = list(spec.get("harness", {}).items()) + list(
         spec.get("ingress_files", {}).items()
     )
+    return spec, application, harness
+
+
+def check_run(folder, driver=None):
+    spec, application, harness = _files(folder)
     if not application and not harness:
         raise ValueError("No source digests were recorded for this run")
     if not all(
@@ -63,6 +68,42 @@ def check_run(folder, driver=None):
                 f"Driver mismatch or missing Git object: {driver or revision}:{path}"
             )
     return len(application), len(harness)
+
+
+def check_catalog(folder, names, catalog):
+    """Recheck each declared source and make the historical gaps explicit."""
+    matched = catalog["matched"]
+    skipped = catalog["no_digests"]
+    missing = catalog["unmatched"]
+    listed = [*matched, *skipped, *missing]
+    if len(listed) != len(names) or set(listed) != names:
+        raise ValueError("Each recorded run must have exactly one source status")
+    for name in skipped:
+        _, app, harness = _files(folder / name)
+        if app or harness:
+            raise ValueError(f"{name} has source digests but no checked version")
+    for name in missing:
+        # Only the documented, pre-commit pilot can be outside both categories.
+        if name != "before-std2":
+            raise ValueError(f"Unexpected source exception: {name}")
+        try:
+            check_run(folder / name, "bfc05b477df216d1ecfac5f13bc37821391b0b81")
+        except ValueError as error:
+            if not str(error).endswith(":scripts/benchmarks/fixtures.py"):
+                raise
+        else:
+            raise ValueError("The pilot is now reproducible. Update its status.")
+
+    applications = scripts = 0
+    for name, ref in matched.items():
+        if not re.fullmatch(r"[0-9a-f]{40}", ref["driver"]):
+            raise ValueError(f"Missing full driver commit for {name}")
+        counts = check_run(folder / name, ref["driver"])
+        if counts != (ref["application_files"], ref["driver_files"]):
+            raise ValueError(f"Source file count mismatch for {name}")
+        applications += counts[0]
+        scripts += counts[1]
+    return applications, scripts
 
 
 def main():

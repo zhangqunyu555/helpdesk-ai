@@ -698,6 +698,11 @@ def main():
     cli.add_argument(
         "--extract", type=Path, help="Also leave raw JSON in a new local folder"
     )
+    cli.add_argument(
+        "--sources",
+        action="store_true",
+        help="Also compare recorded file digests with local Git history (full clone)",
+    )
     opt = cli.parse_args()
     base = ROOT / "docs" / "evidence"
     index = json.loads((base / "index.json").read_bytes())
@@ -716,6 +721,16 @@ def main():
             check(json.loads((base / "runs" / (name + ".json")).read_bytes()) == value)
             print("ok", name)
         check_supplements(base)
+        if opt.sources:
+            from scripts.source_check import check_catalog
+
+            catalog = json.loads((base / "sources.json").read_bytes())
+            app, driver = check_catalog(directory, names, catalog)
+            print(
+                f"Matched {len(catalog['matched'])} runs ({app} application, {driver} driver files)"
+            )
+            print("Unmatched:", *catalog["unmatched"])
+            print("No source digests:", *catalog["no_digests"])
         print(
             f"Verified {len(names)} runs against {len(computed)} reports and checked supplemental examples"
         )

@@ -79,3 +79,62 @@ def test_compose_gateway_and_recorded_probes_are_checked_together(
 def test_only_commit_ids_and_normal_relative_file_keys(rev, path):
     with pytest.raises(ValueError):
         source_check.digest(rev, path)
+
+
+def test_full_catalog_cannot_drop_relabel_or_double_count_runs(tmp_path, monkeypatch):
+    sha, hash_ = "0" * 40, "e" * 64
+    for name in ("sample", "old"):
+        directory = tmp_path / name
+        directory.mkdir()
+        spec = {"name": name}
+        if name == "sample":
+            spec.update(revision=sha, application_files={"main.py": hash_})
+        (directory / "summary.json").write_text(json.dumps(spec))
+
+    def file(revision, path):
+        return hash_ if (revision, path) == (sha, "main.py") else None
+
+    monkeypatch.setattr(source_check, "digest", file)
+    counts = {"driver": sha, "application_files": 1, "driver_files": 0}
+    catalog = {"matched": {"sample": counts}, "unmatched": [], "no_digests": ["old"]}
+    names = {"sample", "old"}
+    assert source_check.check_catalog(tmp_path, names, catalog) == (1, 0)
+    for patch in (
+        {"no_digests": []},
+        {"no_digests": ["old", "sample"]},
+        {"no_digests": ["old", "old"]},
+        {"matched": {}, "no_digests": ["old", "sample"]},
+        {"matched": {}, "unmatched": ["sample"]},
+        {"matched": {"sample": {**counts, "driver_files": 1}}},
+        {"matched": {"sample": {**counts, "driver": "HEAD"}}},
+    ):
+        with pytest.raises(ValueError):
+            source_check.check_catalog(tmp_path, names, {**catalog, **patch})
+    monkeypatch.setattr(source_check, "digest", lambda *_: None)
+    with pytest.raises(ValueError, match="main.py"):
+        source_check.check_catalog(tmp_path, names, catalog)
+
+
+def test_only_the_known_driver_gap_may_remain_unmatched(tmp_path, monkeypatch):
+    sample = tmp_path / "before-std2"
+    sample.mkdir()
+    catalog = {"matched": {}, "unmatched": [sample.name], "no_digests": []}
+    expected = "e" * 64
+    (sample / "manifest.json").write_text(
+        json.dumps(
+            {
+                "revision": "a" * 40,
+                "application_files": {"main.py": expected},
+                "harness": {"scripts/benchmarks/fixtures.py": expected},
+            }
+        )
+    )
+    files = {"main.py": expected}
+    monkeypatch.setattr(source_check, "digest", lambda _, path: files.get(path))
+    assert source_check.check_catalog(tmp_path, {sample.name}, catalog) == (0, 0)
+    files["scripts/benchmarks/fixtures.py"] = expected
+    with pytest.raises(ValueError, match="pilot"):
+        source_check.check_catalog(tmp_path, {sample.name}, catalog)
+    del files["main.py"]
+    with pytest.raises(ValueError, match="main.py"):
+        source_check.check_catalog(tmp_path, {sample.name}, catalog)
