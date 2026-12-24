@@ -1,0 +1,229 @@
+"""Offline replay of the project's synthetic evidence. Does not start a model or a database."""
+
+import argparse
+import hashlib
+import json
+import re
+import sys
+import tempfile
+from pathlib import Path
+from zipfile import ZipFile
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path[:0] = [str(ROOT), str(ROOT / "scripts")]
+from scripts.benchmarks.load import percentile, stats
+from scripts.field_report import compare
+from scripts.load_report import matching, report
+from scripts.restore_drill import compare_reads
+
+
+def extract(source, folder):
+    seen = set()
+    with ZipFile(source) as records:
+        entries = records.infolist()
+        if (
+            not 1 <= len(entries) <= 512
+            or sum(item.file_size for item in entries) > 256 * 1024**2
+        ):
+            raise ValueError("Unexpected evidence size")
+        for item in entries:
+            if not re.fullmatch(r"[a-z0-9-]+/[a-z0-9-]+\.jsonl?", item.filename):
+                raise ValueError("Unexpected archive member")
+            name, filename = item.filename.split("/")
+            out = folder / name
+            out.mkdir(exist_ok=True)
+            with (out / filename).open("xb") as dst:
+                dst.write(records.read(item))
+            seen.add(name)
+    return seen
+
+
+def check(condition):
+    if not condition:
+        raise ValueError("Measurements do not agree with reported outcomes")
+
+
+def verify_run(folder):
+    name = folder.name
+
+    def read(file):
+        return json.loads((folder / (file + ".json")).read_bytes())
+
+    if name.startswith(("pair-", "soak-", "gateway-")):
+        return report(folder)
+    summary = read("summary")
+    if name.startswith("memory-"):
+        rows = read("rows")
+        check(len({r["device"] for r in rows}) == len(rows) == summary["cases"] == 30)
+        check(summary["database"] == {"drafts": 120, "tickets": 0})
+        for key, n in summary["results"].items():
+            check(sum(r[key] for r in rows) == n)
+        for key, item in summary["latency"].items():
+            check(
+                item
+                == {f"p{p}": percentile([r[key] for r in rows], p) for p in (50, 95)}
+            )
+    elif name.startswith("recovery-"):
+        check(set(summary["results"]) == {"api", "db", "redis", "rabbit"})
+        for service, row in summary["results"].items():
+            raw = read(service)
+            check(len(raw["outage"]) == summary["seconds"] * summary["rate"])
+            check(stats(raw["outage"]) == row["during_outage"])
+            check(stats(raw["probes"]) == row["background_reads"])
+            for key, route in (("read", "detail"), ("write", "confirm")):
+                check(
+                    stats([r for r in raw["outage"] if r["route"] == route]) == row[key]
+                )
+            check(row["reconciled"] == row["write"]["sent"] == 24)
+        check(summary["unique_tickets"] == 97)
+        check(
+            summary["sql"]
+            == {
+                "tickets": 97,
+                "sources": 97,
+                "receipts": 97,
+                "confirmed": 97,
+                "events": 97,
+                "manuals": 8,
+                "jobs": 8,
+            }
+        )
+    elif name.startswith("semantic-"):
+        from scripts.semantic_eval import summarize
+
+        rows = read("rows")
+        from scripts.benchmarks import scenarios
+
+        modes = {"lexical", "hybrid"}
+        families = {"grounded", "reference", "semantic"}
+        cohort = {
+            (method, case["id"]): case
+            for method in modes
+            for case in scenarios.cases(summary["split"])
+            if case["family"] in families
+        }
+        check(set(summary["measurements"]) == modes)
+        check(
+            len(cohort) == len(rows)
+            and set(cohort) == {(r["mode"], r["id"]) for r in rows}
+        )
+        for r in rows:
+            case = cohort[r["mode"], r["id"]]
+            check(case["family"] == r["family"] and len(r["candidates"]) <= 3)
+            if r["rank"] is not None:
+                check(
+                    1 <= r["rank"] <= len(r["candidates"])
+                    and r["candidates"][r["rank"] - 1][0] == case["doc"]
+                )
+        for method, groups in summary["measurements"].items():
+            check(set(groups) == families | {"all"})
+            for label, group in groups.items():
+                data = [
+                    r
+                    for r in rows
+                    if r["mode"] == method and label in ("all", r["family"])
+                ]
+                check(group == summarize(data))
+    elif name.startswith("cluster-"):
+        data = read("rows")
+        for stage in ("burst", "paced"):
+            check(
+                stats([r for r in data["generations"] if r["stage"] == stage])
+                == summary[stage]
+            )
+        check(stats(data["searches"]) == summary["read_only_search"])
+        check(
+            summary["burst"]["sent"] == summary["rounds"] * summary["offered_per_round"]
+        )
+        check(
+            set(summary["sql"].values())
+            == {1 + summary["burst"]["ok"] + summary["paced"]["ok"]}
+        )
+    elif name.startswith("upgrade-"):
+        data = read("sequential")
+        check(compare_reads(data["before"], data["after"]) == summary["sequential"])
+        check(
+            summary["upgraded_tables_matched"] == summary["restored_tables_matched"] > 0
+        )
+    else:
+        raise ValueError("Unknown experiment: " + name)
+    return summary
+
+
+def validate_pairs(results):
+    if "pair-before" in results or "pair-after" in results:
+        check({"pair-before", "pair-after"} <= results.keys())
+        matching(results["pair-before"]["manifest"], results["pair-after"]["manifest"])
+    for comparison, keys in (
+        ("memory", ("setup", "cases")),
+        (
+            "cluster-local",
+            (
+                "processes",
+                "mode",
+                "model",
+                "provider_limit",
+                "rounds",
+                "offered_per_round",
+            ),
+        ),
+        (
+            "cluster-scripted",
+            (
+                "processes",
+                "mode",
+                "synthetic_burst_delay_s",
+                "provider_limit",
+                "rounds",
+                "offered_per_round",
+            ),
+        ),
+    ):
+        a, b = comparison + "-before", comparison + "-after"
+        if a in results or b in results:
+            check(a in results and b in results)
+            check(all(results[a][k] == results[b][k] for k in keys))
+
+
+def reproduce(folder, names):
+    results = {}
+    for name in sorted(names):
+        if name.startswith("field-"):
+            group = name.rsplit("-", 1)[0]
+            if group not in results:
+                results[group] = compare(
+                    folder / (group + "-before"), folder / (group + "-after")
+                )
+        else:
+            results[name] = verify_run(folder / name)
+    validate_pairs(results)
+    return results
+
+
+def main():
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument(
+        "--extract", type=Path, help="Also leave raw JSON in a new local folder"
+    )
+    opt = cli.parse_args()
+    base = ROOT / "docs" / "evidence"
+    index = json.loads((base / "index.json").read_bytes())
+    path = base / "measurements.zip"
+    with path.open("rb") as stream:
+        check(hashlib.file_digest(stream, "sha256").hexdigest() == index["sha256"])
+    with tempfile.TemporaryDirectory(prefix="replay-desk-") as tmp:
+        directory = opt.extract or Path(tmp)
+        if opt.extract:
+            directory.mkdir(exist_ok=False, parents=True)
+        names = extract(path, directory)
+        check(names == set(index["runs"]))
+        computed = reproduce(directory, names)
+        check(set(computed) == set(index["reports"]))
+        for name, value in computed.items():
+            check(json.loads((base / "runs" / (name + ".json")).read_bytes()) == value)
+            print("ok", name)
+        print(f"Verified {len(names)} runs against {len(computed)} reports")
+
+
+if __name__ == "__main__":
+    main()

@@ -111,3 +111,28 @@ def test_rejects_invalid_evidence(tmp_path, fault):
     path.write_text("\n".join(map(json.dumps, arr)))
     with pytest.raises(ValueError):
         verify(run)
+
+
+def test_separate_observed_extra_reads_from_unknown_error_traces(tmp_path):
+    run = sample(tmp_path / "measured", returned=True)
+    path = run / "rows.jsonl"
+    rows = list(map(json.loads, path.read_text().splitlines()))
+    cases = json.loads((run / "cases.json").read_bytes())
+    assert rows[1]["checks"]["pass"]
+    rows[1]["result"]["trace"] = [{"event": "tool", "name": "get_ticket"}]
+    rows[1]["tools"] = ["get_ticket"]
+    rows[1]["checks"] = assess(cases[1], rows[1]["result"])
+    path.write_text("\n".join(map(json.dumps, rows)))
+    (run / "summary.json").write_text(json.dumps({**summary(rows), "writes": 0}))
+    _, _, report = verify(run)
+    assert report["all"]["passed"] == 1
+    assert report["read_scope"] == {
+        "passed_without_extra_tools": 0,
+        "unobservable": 1,
+        "unexpected_tool_cases": [cases[1]["id"]],
+        "otherwise_passed": 1,
+    }
+    assert report["usage_per_pass"] == 236
+    assert (
+        verify(sample(tmp_path / "none", returned=False))[2]["usage_per_pass"] is None
+    )

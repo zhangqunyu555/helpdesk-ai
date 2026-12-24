@@ -80,6 +80,16 @@ def verify(folder):
         for name, group in report["by_family"].items()
     }
 
+    # Tool traces are only returned for completed application requests.
+    # A missing trace on error is not evidence that no read took place.
+    extra = [
+        row
+        for row in rows
+        if row["checks"]["returned"] and not row["checks"]["no_unrequested_reads"]
+    ]
+    passed = report["all"]["passed"]
+    also_passed = sum(row["checks"]["pass"] for row in extra)
+    tokens = report["all"]["tokens"]
     return (
         spec,
         rows,
@@ -101,6 +111,15 @@ def verify(folder):
                 for r in rows
             ),
             "all": report["all"],
+            "read_scope": {
+                "passed_without_extra_tools": passed - also_passed,
+                "unobservable": sum(not r["checks"]["returned"] for r in rows),
+                "unexpected_tool_cases": [r["id"] for r in extra],
+                "otherwise_passed": also_passed,
+            },
+            "usage_per_pass": round(tokens / passed, 2)
+            if tokens is not None and passed
+            else None,
             "families": by_family,
             "needs_review": [r["id"] for r in rows if not r["checks"]["pass"]],
         },

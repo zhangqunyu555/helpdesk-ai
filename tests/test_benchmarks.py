@@ -142,3 +142,31 @@ def test_gateway_records_backend_replica_not_just_the_single_port():
     logs = 'api-1  | {"request_id":"f1","status":200,"duration_ms":1.0}\napi-2  | {"request_id":"f2","status":409,"duration_ms":0.8}'
     assert join_timings(rows, logs)["paired"] == 2
     assert [r["backend"] for r in rows] == [1, 2]
+
+
+def test_minute_stats_keep_empty_minutes_errors_and_late_requests():
+    from scripts.load_report import per_minute
+
+    windows = [
+        {
+            "window_s": 180,
+            "rows": [
+                {"at": 59.999, "ms": 800, "ok": False, "status": 503},
+                {"at": 60, "ms": 12, "ok": True, "status": 200},
+                {"at": 180.001, "ms": 14, "ok": True, "status": 201},
+            ],
+        }
+    ]
+    result = per_minute(windows)
+    assert [(v["start_s"], v["sent"], v["ok"]) for v in result] == [
+        (0, 1, 0),
+        (60, 1, 1),
+        (120, 0, 0),
+        (180, 1, 1),
+    ]
+    assert result[0]["over_500ms"] == 1
+    assert result[0]["max_ms"] == 800
+    assert result[2]["max_ms"] is None
+    assert result[-1]["p95_ms"] == 14
+    assert per_minute([*windows, *windows])[-1]["round"] == 2
+    assert not per_minute([{"window_s": 30, "rows": []}])

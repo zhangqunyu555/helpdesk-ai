@@ -3,12 +3,48 @@
 import argparse
 import hashlib
 import json
+import math
 import sys
-from collections import Counter
+from collections import Counter, defaultdict
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from scripts.benchmarks.load import percentile, stats
+
+
+def per_minute(windows):
+    """Bucket by actual client start. A six-step flow may span minute boundaries."""
+    items = []
+    for number, window in enumerate(windows, 1):
+        length = window["window_s"]
+        if length < 60:
+            continue
+        buckets = defaultdict(list)
+        for row in window["rows"]:
+            buckets[int(row["at"] // 60)].append(row)
+        count = max(math.ceil(length / 60), max(buckets, default=-1) + 1)
+        for minute in range(count):
+            rows = buckets[minute]
+            items.append(
+                {
+                    "round": number,
+                    "start_s": minute * 60,
+                    **stats(rows),
+                    "max_ms": percentile([r["ms"] for r in rows], 100),
+                }
+            )
+    return items
+
+
+def matching(left, right):
+    ignore = {"started", "revision", "application_files_sha256"}
+    changed = {
+        k
+        for k in left.keys() | right.keys()
+        if k not in ignore and (k not in left or k not in right or left[k] != right[k])
+    }
+    if changed:
+        raise ValueError("Unmatched run parameters: " + ", ".join(sorted(changed)))
 
 
 def combine(windows):
@@ -77,6 +113,7 @@ def combine(windows):
                 r["ms"] > 500 and r["server_ms"] <= 500 for r in app
             ),
         },
+        "by_start_minute": per_minute(windows),
         "windows": [
             {
                 "success": w["overall"]["ok"],
@@ -159,13 +196,7 @@ def main():
     out = first
     if opts.compare:
         other = report(opts.compare)
-        changed = {
-            k
-            for k in first["manifest"]
-            if first["manifest"][k] != other["manifest"].get(k)
-        }
-        if changed - {"started", "revision", "application_files_sha256"}:
-            raise ValueError("Unmatched run parameters: " + ", ".join(sorted(changed)))
+        matching(first["manifest"], other["manifest"])
         out = {"before": first, "after": other}
     with opts.output.open("x") as f:
         json.dump(out, f, ensure_ascii=False, indent=2, sort_keys=True)

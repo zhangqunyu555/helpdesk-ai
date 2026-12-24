@@ -1,0 +1,70 @@
+import io
+from zipfile import ZipFile
+
+import pytest
+
+from scripts.recheck_evidence import extract, verify_run
+
+
+def test_replay_only_extracts_single_layer_json_data(tmp_path):
+    source = io.BytesIO()
+    with ZipFile(source, "w") as z:
+        z.writestr("memory-before/rows.json", "[]")
+    assert extract(source, tmp_path) == {"memory-before"}
+    assert (tmp_path / "memory-before" / "rows.json").read_text() == "[]"
+    for filename in (
+        "../escaped.json",
+        "other/main.py",
+        "/absolute.json",
+        "group/x/inline.json",
+        "a/../note.json",
+    ):
+        source = io.BytesIO()
+        with ZipFile(source, "w") as z:
+            z.writestr(filename, "malformed")
+        with pytest.raises(ValueError):
+            extract(source, tmp_path)
+
+
+def test_positive_counts_do_not_hide_missing_episodes_or_outage_windows(tmp_path):
+    trial = tmp_path / "memory-after"
+    trial.mkdir()
+    (trial / "summary.json").write_text(
+        '{"database":{"tickets":0,"drafts":120},"results":{"all_facts":30},"cases":30}'
+    )
+    (trial / "rows.json").write_text("[]")
+    with pytest.raises(ValueError):
+        verify_run(trial)
+    trial = tmp_path / "recovery-pre"
+    trial.mkdir()
+    (trial / "summary.json").write_text('{"results":{}}')
+    with pytest.raises(ValueError):
+        verify_run(trial)
+
+
+def test_pair_configuration_may_only_differ_by_revision_and_run_metadata():
+    from scripts.recheck_evidence import validate_pairs
+
+    a = {
+        "revision": "before",
+        "window_seconds": 30,
+        "rates": [30],
+        "harness_sha256": "abc",
+    }
+    b = {**a, "revision": "after", "application_files_sha256": "b", "started": "later"}
+    content = {"pair-before": {"manifest": a}, "pair-after": {"manifest": b}}
+    validate_pairs(content)
+    for key, value in (("extra", 1), ("rates", [5]), ("harness_sha256", "xyz")):
+        with pytest.raises(ValueError):
+            validate_pairs({**content, "pair-after": {"manifest": {**b, key: value}}})
+
+
+def test_rejects_missing_or_wrong_semantic_rows(tmp_path):
+    import json
+
+    run = tmp_path / "semantic-dev-large"
+    run.mkdir()
+    (run / "summary.json").write_text(json.dumps({"measurements": {}, "split": "dev"}))
+    (run / "rows.json").write_text("[]")
+    with pytest.raises(ValueError):
+        verify_run(run)
