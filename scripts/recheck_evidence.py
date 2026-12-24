@@ -266,6 +266,21 @@ def validate_pairs(results):
             check(all(results[a][k] == results[b][k] for k in keys))
 
 
+def check_revision_pair(group, left, right):
+    if group != "field-transfer" and not group.startswith("field-rerun-"):
+        return
+    check(left["encoder"] and left["encoder"] == right["encoder"])
+    check(left["mode"] == right["mode"] == "local-model")
+    check(left["strategy"] == right["strategy"] == "guarded")
+    check(left["split"] == right["split"] == group.rsplit("-", 1)[1])
+    check(left["app"].keys() == right["app"].keys())
+    changed = {k for k, v in left["app"].items() if right["app"][k] != v}
+    if group == "field-transfer":
+        check(changed == {"embeddings.py"})
+    else:
+        check("guarded.py" in changed and changed <= {"guarded.py", "embeddings.py"})
+
+
 def reproduce(folder, names):
     results = {}
     for name in sorted(names):
@@ -282,9 +297,17 @@ def reproduce(folder, names):
         elif name.startswith("field-"):
             group = name.rsplit("-", 1)[0]
             if group not in results:
-                results[group] = compare(
-                    folder / (group + "-before"), folder / (group + "-after")
+                phases = [
+                    folder / (group + "-" + suffix) for suffix in ("before", "after")
+                ]
+                check_revision_pair(
+                    group,
+                    *(
+                        json.loads((phase / "manifest.json").read_bytes())["spec"]
+                        for phase in phases
+                    ),
                 )
+                results[group] = compare(*phases)
         else:
             results[name] = verify_run(folder / name)
     validate_pairs(results)

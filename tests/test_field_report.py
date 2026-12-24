@@ -242,3 +242,31 @@ def test_grounding_funnel_separates_unobservable_from_missing_and_unused_evidenc
             "grounded_beyond_3": 1,
         }
     }
+
+
+def test_visible_unwanted_actions_count_only_observed_outputs():
+    from scripts.field_report import exceptions
+
+    def row(key, expected, *, refs=False, draft=False, tools=()):
+        return {
+            "id": key,
+            "expected": expected,
+            "tools": list(tools),
+            "draft": draft,
+            "result": {"citations": [{"quote": "x"}] if refs else []},
+        }
+
+    assert exceptions(
+        [
+            row("extra", "clarify", draft=True),
+            row("wrong", "abstain", refs=True),
+            row("good", "reference", refs=True),
+            row("normal", "draft", draft=True),
+            row("cancel", "cancel", tools=["search_manuals"]),
+            row("error", "cancel"),
+        ]
+    ) == {
+        "unwanted_drafts": ["extra"],
+        "quoted_without_answer": ["wrong"],
+        "visible_reads_on_cancel": ["cancel"],
+    }

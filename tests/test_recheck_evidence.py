@@ -132,3 +132,35 @@ def test_sustained_and_peak_comparisons_require_the_same_window_and_sampler(labe
             label + "-after": {"manifest": {**manifest, "revision": "B"}},
         }
     )
+
+
+def test_retrieval_comparison_rejects_planner_or_model_changes():
+    from scripts.recheck_evidence import check_revision_pair
+
+    base = {
+        "app": {"guarded.py": "old", "embeddings.py": "A"},
+        "strategy": "guarded",
+        "encoder": "local-bge",
+        "mode": "local-model",
+        "split": "transfer",
+    }
+    candidate = {**base, "app": {"guarded.py": "old", "embeddings.py": "B"}}
+    check_revision_pair("field-transfer", base, candidate)
+    for key, value in (
+        ("app", {"guarded.py": "new", "embeddings.py": "B"}),
+        ("strategy", "single"),
+        ("encoder", "different"),
+        ("split", "dev"),
+        ("mode", "fake"),
+    ):
+        with pytest.raises(ValueError):
+            check_revision_pair("field-transfer", base, {**candidate, key: value})
+    left = {**base, "split": "challenge"}
+    right = {
+        **candidate,
+        "split": "challenge",
+        "app": {"guarded.py": "new", "embeddings.py": "A"},
+    }
+    check_revision_pair("field-rerun-challenge", left, right)
+    with pytest.raises(ValueError):
+        check_revision_pair("field-rerun-holdout", left, right)

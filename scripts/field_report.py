@@ -33,6 +33,23 @@ def review_ids(cases):
     }
 
 
+def exceptions(rows):
+    """Visible actions outside the requested task. Errors carry no full trace."""
+    return {
+        "unwanted_drafts": [
+            r["id"] for r in rows if r["expected"] != "draft" and r["draft"]
+        ],
+        "quoted_without_answer": [
+            r["id"]
+            for r in rows
+            if r["expected"] == "abstain" and r["result"].get("citations")
+        ],
+        "visible_reads_on_cancel": [
+            r["id"] for r in rows if r["expected"] == "cancel" and r["tools"]
+        ],
+    }
+
+
 def outcomes(rows, strategy):
     errors = [r for r in rows if r["error"]]
     endings = [
@@ -188,6 +205,7 @@ def verify(folder):
             "encoder": spec["encoder"],
             "provider_statuses": dict(frequencies),
             "diagnostics": outcomes(rows, spec["strategy"]),
+            "exceptions": exceptions(rows),
             "title_facts": title_facts(cases, rows),
             "evidence_stages": evidence_stages(rows),
             "usage_calls": sum(r["usage_calls"] for r in rows),
