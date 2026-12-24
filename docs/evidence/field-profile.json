@@ -1,0 +1,247 @@
+{
+  "revision": "16c27d0fdd21f5d1fc510140105dc5f1e252fabd",
+  "model": "mlx/Qwen3-4B-Instruct-2507-4bit@50d4277-mlx-lm0.32.2-t0",
+  "synthetic": true,
+  "scope": "Fresh planning-only replays of three selected synthetic incidents with two area codes each. No business tool call or write.",
+  "source": "scripts/inspect_plan.py",
+  "joined": [
+    {
+      "id": "B492-B114",
+      "calls": 1,
+      "action": "report",
+      "extracted": {
+        "device": "B492",
+        "site": "B114",
+        "symptom": ""
+      },
+      "missing": [
+        "symptom"
+      ],
+      "conflict": false,
+      "aligned": {
+        "device": "B492",
+        "site": "B114",
+        "symptom": ""
+      },
+      "blocked": [
+        "symptom"
+      ],
+      "other_blockers": 0
+    },
+    {
+      "id": "B492-A114",
+      "calls": 1,
+      "action": "report",
+      "extracted": {
+        "device": "B492",
+        "site": "A114",
+        "symptom": ""
+      },
+      "missing": [
+        "symptom"
+      ],
+      "conflict": false,
+      "aligned": {
+        "device": "B492",
+        "site": "A114",
+        "symptom": ""
+      },
+      "blocked": [
+        "symptom"
+      ],
+      "other_blockers": 0
+    },
+    {
+      "id": "S521-B103",
+      "calls": 1,
+      "action": "report",
+      "extracted": {
+        "device": "S521",
+        "site": "B103",
+        "symptom": "扫了条码没有提示音"
+      },
+      "missing": [],
+      "conflict": false,
+      "aligned": {
+        "device": "S521",
+        "site": "B103",
+        "symptom": "扫了条码没有提示音"
+      },
+      "blocked": [],
+      "other_blockers": 0
+    },
+    {
+      "id": "S521-A103",
+      "calls": 1,
+      "action": "report",
+      "extracted": {
+        "device": "S521",
+        "site": "A103",
+        "symptom": "扫了条码没有提示音"
+      },
+      "missing": [],
+      "conflict": false,
+      "aligned": {
+        "device": "S521",
+        "site": "A103",
+        "symptom": "扫了条码没有提示音"
+      },
+      "blocked": [],
+      "other_blockers": 0
+    },
+    {
+      "id": "J157-B119",
+      "calls": 1,
+      "action": "report",
+      "extracted": {
+        "device": "J157",
+        "site": "B119",
+        "symptom": "屏幕号码和播报号码不一致"
+      },
+      "missing": [],
+      "conflict": false,
+      "aligned": {
+        "device": "J157",
+        "site": "B119",
+        "symptom": "屏幕号码和播报号码不一致"
+      },
+      "blocked": [],
+      "other_blockers": 0
+    },
+    {
+      "id": "J157-A119",
+      "calls": 1,
+      "action": "report",
+      "extracted": {
+        "device": "J157",
+        "site": "A119",
+        "symptom": "屏幕号码和播报号码不一致"
+      },
+      "missing": [],
+      "conflict": false,
+      "aligned": {
+        "device": "J157",
+        "site": "A119",
+        "symptom": "屏幕号码和播报号码不一致"
+      },
+      "blocked": [],
+      "other_blockers": 0
+    }
+  ],
+  "separate": [
+    {
+      "id": "B492-B114",
+      "calls": 1,
+      "action": "report",
+      "extracted": {
+        "device": "B492",
+        "site": "B114",
+        "symptom": "按一次字母会输入两遍"
+      },
+      "missing": [],
+      "conflict": false,
+      "aligned": {
+        "device": "B492",
+        "site": "B114",
+        "symptom": "按一次字母会输入两遍"
+      },
+      "blocked": [],
+      "other_blockers": 0
+    },
+    {
+      "id": "B492-A114",
+      "calls": 1,
+      "action": "report",
+      "extracted": {
+        "device": "B492",
+        "site": "A114",
+        "symptom": "按一次字母会输入两遍"
+      },
+      "missing": [],
+      "conflict": false,
+      "aligned": {
+        "device": "B492",
+        "site": "A114",
+        "symptom": "按一次字母会输入两遍"
+      },
+      "blocked": [],
+      "other_blockers": 0
+    },
+    {
+      "id": "S521-B103",
+      "calls": 1,
+      "action": "report",
+      "extracted": {
+        "device": "S521",
+        "site": "B103",
+        "symptom": "扫了条码没有提示音"
+      },
+      "missing": [],
+      "conflict": false,
+      "aligned": {
+        "device": "S521",
+        "site": "B103",
+        "symptom": "扫了条码没有提示音"
+      },
+      "blocked": [],
+      "other_blockers": 0
+    },
+    {
+      "id": "S521-A103",
+      "calls": 1,
+      "action": "report",
+      "extracted": {
+        "device": "S521",
+        "site": "A103",
+        "symptom": "扫了条码没有提示音"
+      },
+      "missing": [],
+      "conflict": false,
+      "aligned": {
+        "device": "S521",
+        "site": "A103",
+        "symptom": "扫了条码没有提示音"
+      },
+      "blocked": [],
+      "other_blockers": 0
+    },
+    {
+      "id": "J157-B119",
+      "calls": 1,
+      "action": "report",
+      "extracted": {
+        "device": "J157",
+        "site": "B119",
+        "symptom": "屏幕号码和播报号码不一致"
+      },
+      "missing": [],
+      "conflict": false,
+      "aligned": {
+        "device": "J157",
+        "site": "B119",
+        "symptom": "屏幕号码和播报号码不一致"
+      },
+      "blocked": [],
+      "other_blockers": 0
+    },
+    {
+      "id": "J157-A119",
+      "calls": 1,
+      "action": "report",
+      "extracted": {
+        "device": "J157",
+        "site": "A119",
+        "symptom": "屏幕号码和播报号码不一致"
+      },
+      "missing": [],
+      "conflict": false,
+      "aligned": {
+        "device": "J157",
+        "site": "A119",
+        "symptom": "屏幕号码和播报号码不一致"
+      },
+      "blocked": [],
+      "other_blockers": 0
+    }
+  ]
+}

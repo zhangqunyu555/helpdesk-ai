@@ -302,3 +302,40 @@ def test_precise_incident_location_is_scored_separately_from_content():
     assert header_matches(rows) == {"resume": 0, "profile": 1, "retype": 0}
     rows[0]["actions"][0]["draft"]["description"] = "设备 N112 · 地点 东侧会议室\n前文"
     assert header_matches(rows)["resume"] == 1
+
+
+def test_followup_comparison_keeps_the_full_intermediate_run_and_measurement_code():
+    from scripts.recheck_evidence import validate_pairs
+
+    base = {
+        "mode": "local-model",
+        "model": "same",
+        "cases": 30,
+        "harness": {"core": "A"},
+        "processes": 2,
+    }
+    valid = {
+        name: dict(base, revision=version)
+        for name, version in zip(
+            ["continuation", "continuation-tuned", "continuation-final"],
+            ["1", "2", "3"],
+            strict=True,
+        )
+    }
+    validate_pairs(valid)
+    for key, value in (
+        ("model", "changed"),
+        ("cases", 20),
+        ("harness", {"core": "B"}),
+        ("revision", "2"),
+    ):
+        with pytest.raises(ValueError):
+            validate_pairs(
+                {
+                    **valid,
+                    "continuation-final": {**valid["continuation-final"], key: value},
+                }
+            )
+    del valid["continuation-tuned"]
+    with pytest.raises(ValueError):
+        validate_pairs(valid)

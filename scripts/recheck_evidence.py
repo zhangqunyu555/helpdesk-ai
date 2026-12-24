@@ -84,7 +84,7 @@ def verify_run(folder):
                 item
                 == {f"p{p}": percentile([r[key] for r in rows], p) for p in (50, 95)}
             )
-    elif name in ("continuation", "continuation-tuned"):
+    elif name in ("continuation", "continuation-tuned", "continuation-final"):
         from scripts.continuation import audit
 
         check(summary["cases"] == 30 and summary["mode"] == "local-model")
@@ -268,10 +268,13 @@ def check_cluster(data, summary):
 
 
 def validate_pairs(results):
-    if "continuation-tuned" in results:
-        check("continuation" in results)
-        a, b = results["continuation"], results["continuation-tuned"]
-        check(a["revision"] != b["revision"])
+    phases = ["continuation", "continuation-tuned", "continuation-final"]
+    for i, name in enumerate(phases[1:], 1):
+        if name not in results:
+            continue
+        check(all(prior in results for prior in phases[:i]))
+        a, b = results[phases[0]], results[name]
+        check(all(b["revision"] != results[prior]["revision"] for prior in phases[:i]))
         check(
             all(
                 a[key] == b[key]
@@ -429,7 +432,7 @@ def check_role_replay(record, cases):
 
 
 def check_supplements(base):
-    from scripts.inspect_plan import examples
+    from scripts.inspect_plan import examples, profile_examples
     from scripts.inspect_resume import CASES
 
     def load(name):
@@ -441,7 +444,25 @@ def check_supplements(base):
     cases = {k: examples_by_id[k] for k in CASES}
     diagnostic = load("field-diagnosis")
     check({r["id"] for r in diagnostic["results"]} == set(examples_by_id))
-    for label in ("field-repair", "field-roles-before", "field-roles-after"):
+    profile = load("field-profile")
+    check(profile["model"] == diagnostic["model"])
+    for mode in ("joined", "separate"):
+        source = profile_examples(mode)
+        check([item["id"] for item in profile[mode]] == list(source))
+        for item in profile[mode]:
+            text = source[item["id"]]["message"]
+            check(item["calls"] > 0)
+            check(
+                all(
+                    v in text or v == "[nonliteral]" for v in item["extracted"].values()
+                )
+            )
+    for label in (
+        "field-repair",
+        "field-roles-before",
+        "field-roles-after",
+        "field-roles-tuned",
+    ):
         record = load(label)
         check(record["model"] == diagnostic["model"])
         if label == "field-repair":
