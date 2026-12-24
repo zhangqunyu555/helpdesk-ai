@@ -138,16 +138,62 @@ def test_real_draft_page_and_scope_change(mysql_domain):
     from sqlalchemy import text
 
     from helpdesk.store import drafts
+
     store, ids = mysql_domain
     u = ids["beta-user"]
     scope = ("beta", "requester")
     d = store.create_draft(u, "初稿", "离线测试")
     with pytest.raises(DomainError, match="AI_SCOPE_CHANGED"):
-        store.update_draft(u, d["id"], "过时", "不可写入", 1, expected_scope=("alpha","requester"))
+        store.update_draft(
+            u, d["id"], "过时", "不可写入", 1, expected_scope=("alpha", "requester")
+        )
     with store.engine.connect() as c:
         assert c.scalar(select(drafts.c.version).where(drafts.c.id == d["id"])) == 1
-        assert c.execute(text("SHOW INDEX FROM drafts WHERE Key_name='ix_drafts_owner_updated'")).first()
-    edited=store.update_draft(u,d["id"],"补充","版本推进",1,expected_scope=scope)
-    item=store.page_drafts(u,limit=1)["items"][0]
-    assert edited["version"]==2 and item["id"] == d["id"] and "description" not in item
-    assert all(row["id"] != d["id"] for row in store.page_drafts(ids["beta-agent"])["items"])
+        assert c.execute(
+            text("SHOW INDEX FROM drafts WHERE Key_name='ix_drafts_owner_updated'")
+        ).first()
+    edited = store.update_draft(u, d["id"], "补充", "版本推进", 1, expected_scope=scope)
+    item = store.page_drafts(u, limit=1)["items"][0]
+    assert (
+        edited["version"] == 2 and item["id"] == d["id"] and "description" not in item
+    )
+    assert all(
+        row["id"] != d["id"] for row in store.page_drafts(ids["beta-agent"])["items"]
+    )
+
+
+def test_team_totals_match_after_simultaneous_writes_and_rebuild(mysql_domain):
+    from uuid import uuid4
+
+    from helpdesk.queue_counts import differences, rebuild
+
+    store, ids = mysql_domain
+    agent = ids["alpha-agent"]
+    before = store.ticket_summary(agent)
+    start = Barrier(8)
+
+    def cycle(i):
+        uid = ids["alpha-peer" if i % 2 else "alpha-user"]
+        key = uuid4().hex
+        start.wait(timeout=15)
+        t, _ = store.create_ticket(uid, "掉线", "设备故障", key)
+        _, again = store.create_ticket(uid, "掉线", "设备故障", key)
+        assert not again
+        owner = ids["alpha-agent" if i % 2 else "alpha-backup"]
+        store.update_ticket(owner, t["id"], "in_progress", 1)
+        if i % 2:
+            store.update_ticket(owner, t["id"], "resolved", 2, "已恢复")
+        return t["id"]
+
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        assert len(set(pool.map(cycle, range(8)))) == 8
+    after = store.ticket_summary(agent)
+    assert after == before | {
+        "in_progress": before["in_progress"] + 4,
+        "resolved": before["resolved"] + 4,
+    }
+    with store.engine.begin() as c:
+        assert not differences(c)
+        rebuild(c)
+        assert not differences(c)
+    assert store.ticket_summary(agent) == after

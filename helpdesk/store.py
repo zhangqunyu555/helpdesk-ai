@@ -10,21 +10,10 @@ from uuid import uuid4
 
 from pwdlib import PasswordHash
 from sqlalchemy import (
-    Boolean,
-    Column,
-    Float,
-    ForeignKey,
-    Index,
-    Integer,
-    MetaData,
-    String,
-    Table,
-    Text,
     and_,
     case,
     create_engine,
     event,
-    false,
     func,
     insert,
     inspect,
@@ -35,190 +24,28 @@ from sqlalchemy import (
 from sqlalchemy import (
     text as sql_text,
 )
-from sqlalchemy.dialects.mysql import MEDIUMTEXT
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
+from helpdesk import queue_counts
+from helpdesk.errors import DomainError
 from helpdesk.observability import request_id
-
-
-class DomainError(Exception):
-    def __init__(self, status_code: int, code: str):
-        self.status_code = status_code
-        self.code = code
-        super().__init__(code)
-
-
-metadata = MetaData()
-users = Table(
-    "users",
+from helpdesk.schema import (
+    document_heads,
+    documents,
+    draft_evidence,
+    drafts,
+    jobs,
     metadata,
-    Column("id", String(32), primary_key=True),
-    Column("username", String(80), nullable=False, unique=True),
-    Column("password_hash", String(255), nullable=False),
-    Column("team_id", String(32), nullable=False),
-    Column("role", String(16), nullable=False),
-    Column("session_version", Integer, server_default="1", nullable=False),
-    Column("is_demo", Boolean, server_default=false(), nullable=False),
-)
-drafts = Table(
-    "drafts",
-    metadata,
-    Column("id", String(32), primary_key=True),
-    Column("owner_id", String(32), ForeignKey("users.id"), nullable=False),
-    Column("team_id", String(32), nullable=False),
-    Column("title", String(200), nullable=False),
-    Column("description", Text, nullable=False),
-    Column("version", Integer, nullable=False),
-    Column("status", String(16), nullable=False),
-    Column("ticket_id", String(32)),
-    Column("confirmed_version", Integer),
-    Column("updated_at", String(40), nullable=False, server_default=""),
-)
-Index(
-    "ix_drafts_owner_updated",
-    drafts.c.team_id,
-    drafts.c.owner_id,
-    drafts.c.updated_at,
-    drafts.c.id,
-)
-tickets = Table(
-    "tickets",
-    metadata,
-    Column("id", String(32), primary_key=True),
-    Column("team_id", String(32), nullable=False, index=True),
-    Column("requester_id", String(32), ForeignKey("users.id"), nullable=False),
-    Column(
-        "assignee_id", String(32), ForeignKey("users.id", name="fk_ticket_assignee")
-    ),
-    Column("title", String(200), nullable=False),
-    Column("description", Text, nullable=False),
-    Column("status", String(16), nullable=False),
-    Column("version", Integer, nullable=False),
-    Column("source_draft_id", String(32), ForeignKey("drafts.id"), unique=True),
-    Column("created_at", String(40), nullable=False),
-)
-Index(
-    "ix_tickets_queue",
-    tickets.c.team_id,
-    tickets.c.assignee_id,
-    tickets.c.status,
-    tickets.c.created_at,
-    tickets.c.id,
-)
-ticket_events = Table(
-    "ticket_events",
-    metadata,
-    Column("ticket_id", String(32), ForeignKey("tickets.id"), primary_key=True),
-    Column("version", Integer, primary_key=True),
-    Column("kind", String(20), nullable=False),
-    Column("actor_id", String(32), ForeignKey("users.id"), nullable=False),
-    Column("actor", String(80), nullable=False),
-    Column("note", Text, nullable=False),
-    Column("created_at", String(40), nullable=False),
-    Column("request_id", String(32)),
+    outbox,
+    receipts,
+    ticket_events,
+    tickets,
+    users,
 )
 
-receipts = Table(
-    "receipts",
-    metadata,
-    Column("user_id", String(32), ForeignKey("users.id"), primary_key=True),
-    Column(
-        "key",
-        String(128).with_variant(String(128, collation="utf8mb4_bin"), "mysql"),
-        primary_key=True,
-    ),
-    Column("fingerprint", String(64), nullable=False),
-    Column("ticket_id", String(32), ForeignKey("tickets.id"), nullable=False),
-)
-documents = Table(
-    "documents",
-    metadata,
-    Column("id", String(64), primary_key=True),
-    Column("version", Integer, primary_key=True),
-    Column("title", String(200), nullable=False),
-    Column("text", Text().with_variant(MEDIUMTEXT(), "mysql"), nullable=False),
-    Column("team_id", String(32)),
-    Column("is_current", Boolean, nullable=False),
-)
-
-
-# Both pagination filters match a leftmost index prefix; id breaks timestamp ties.
-Index("ix_tickets_team_created", tickets.c.team_id, tickets.c.created_at, tickets.c.id)
-Index(
-    "ix_tickets_owner_created",
-    tickets.c.team_id,
-    tickets.c.requester_id,
-    tickets.c.created_at,
-    tickets.c.id,
-)
-Index(
-    "ix_tickets_team_status_created",
-    tickets.c.team_id,
-    tickets.c.status,
-    tickets.c.created_at,
-    tickets.c.id,
-)
-Index(
-    "ix_tickets_owner_status_created",
-    tickets.c.team_id,
-    tickets.c.requester_id,
-    tickets.c.status,
-    tickets.c.created_at,
-    tickets.c.id,
-)
-
-document_heads = Table(
-    "document_heads",
-    metadata,
-    Column("id", String(64), primary_key=True),
-    Column("team_id", String(32), nullable=False),
-    Column("latest_submitted", Integer, nullable=False),
-)
-jobs = Table(
-    "document_jobs",
-    metadata,
-    Column("id", String(32), primary_key=True),
-    Column("team_id", String(32), nullable=False),
-    Column("submitted_by", String(32), ForeignKey("users.id"), nullable=False),
-    Column("doc_id", String(64), ForeignKey("document_heads.id"), nullable=False),
-    Column("doc_version", Integer, nullable=False),
-    Column("title", String(200), nullable=False),
-    Column("text", Text().with_variant(MEDIUMTEXT(), "mysql"), nullable=False),
-    Column("status", String(20), nullable=False),
-    Column("attempts", Integer, nullable=False, default=0),
-    Column("error_code", String(64)),
-    Column("created_at", String(40), nullable=False),
-    Column("updated_at", String(40), nullable=False),
-)
-Index("ix_jobs_team_created", jobs.c.team_id, jobs.c.created_at, jobs.c.id)
-outbox = Table(
-    "outbox",
-    metadata,
-    Column("id", String(32), ForeignKey("document_jobs.id"), primary_key=True),
-    Column("generation", Integer, nullable=False),
-    Column("published_at", String(40)),
-    Column("available_at", Float, nullable=False),
-)
-Index("ix_outbox_pending", outbox.c.published_at, outbox.c.available_at)
-
-
-draft_evidence = Table(
-    "draft_evidence",
-    metadata,
-    Column("draft_id", String(32), ForeignKey("drafts.id"), primary_key=True),
-    Column("draft_version", Integer, primary_key=True),
-    Column("position", Integer, primary_key=True),
-    Column("source_type", String(16), nullable=False),
-    Column("source_id", String(64), nullable=False),
-    Column("version", Integer, nullable=False),
-    Column("start_offset", Integer, nullable=False),
-    Column("quote_length", Integer, nullable=False),
-    Column("quote_digest", String(64), nullable=False),
-)
-
-SCHEMA_REVISION = "006_draft_evidence"
+SCHEMA_REVISION = "007_queue_counts"
 
 
 @lru_cache(maxsize=1)
@@ -256,6 +83,10 @@ class Store:
 
         if not initialize:
             return
+        inspector = inspect(self.engine)
+        legacy_counts = inspector.has_table("tickets") and not inspector.has_table(
+            "ticket_counts"
+        )
         metadata.create_all(self.engine)
         required = {"is_demo", "session_version"}
         if not required.issubset(
@@ -275,6 +106,9 @@ class Store:
                 connection.exec_driver_sql(
                     "ALTER TABLE drafts ADD COLUMN updated_at VARCHAR(40) NOT NULL DEFAULT ''"
                 )
+        if legacy_counts:
+            with self.engine.begin() as c:
+                queue_counts.rebuild(c)
         for index in drafts.indexes:
             index.create(self.engine, checkfirst=True)
         # v0.1 databases already have tickets: create_all does not add new indexes.
@@ -573,6 +407,7 @@ class Store:
     def _insert_ticket(self, session, user, ticket):
         session.execute(insert(tickets).values(**ticket))
         self._record(session, user, ticket, "created")
+        queue_counts.apply(session, None, ticket)
 
     def timeline(self, uid, tid):
         with Session(self.engine) as session:
@@ -595,20 +430,16 @@ class Store:
     def ticket_summary(self, uid):
         with Session(self.engine) as session:
             user = self._user(session, uid)
+            if user["role"] == "agent":
+                return queue_counts.summary(session, user["team_id"], uid)
+            # The owner/status index already covers one requester's small slice.
             counts = {"open": 0, "in_progress": 0, "resolved": 0, "mine": 0}
             query = (
-                select(
-                    tickets.c.status,
-                    func.count(),
-                    func.sum(case((tickets.c.assignee_id == uid, 1), else_=0)),
-                )
+                select(tickets.c.status, func.count())
                 .where(self._ticket_filter(user))
                 .group_by(tickets.c.status)
             )
-            for state, total, mine in session.execute(query):
-                counts[state] = total
-                if state == "in_progress" and user["role"] == "agent":
-                    counts["mine"] = int(mine)
+            counts.update(session.execute(query).all())
             return counts
 
     def create_ticket(self, uid, title, description, key):
@@ -697,6 +528,7 @@ class Store:
                 raise DomainError(409, "VERSION_CONFLICT")
             current = self._ticket(session, user, tid)
             self._record(session, user, current, kind, note)
+            queue_counts.apply(session, ticket, current)
             return current
 
     def _source(self, session, user, item, lock):

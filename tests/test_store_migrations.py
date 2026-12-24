@@ -41,6 +41,12 @@ def test_migrations_adopt_v1_without_losing_rows(tmp_path):
         assert {"document_jobs", "outbox", "document_heads"} <= set(
             inspect(connection).get_table_names()
         )
+        command.upgrade(config, "head")
+        assert connection.execute(
+            text(
+                "SELECT team_id, status, SUM(total) FROM ticket_counts GROUP BY team_id,status"
+            )
+        ).all() == [("alpha", "open", 1)]
         assert "ix_tickets_team_status_created" in {
             index["name"] for index in inspect(connection).get_indexes("tickets")
         }
