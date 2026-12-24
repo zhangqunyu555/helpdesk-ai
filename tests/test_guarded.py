@@ -235,3 +235,48 @@ def test_a_pending_draft_is_not_an_unknown_location(desk):
     assert ask(desk, Script(PLAN), missing)["blocking_issues"]
     forged = missing + "\n补充：在会议室。"
     assert ask(desk, Script(PLAN), forged)["blocking_issues"]
+
+
+def test_a_shared_error_code_does_not_authorize_a_different_device_manual(desk):
+    model = Script({**PLAN, "action": "manual"})
+    reply = ask(desk, model, "只查手册。Y99 报 E222，原文要求记录什么？")
+    assert not reply["citations"]
+    assert "未找到" in reply["answer"]
+    assert reply["metrics"]["tool_calls"] == 1
+
+
+def test_rejecting_a_ticket_read_precedes_parsing_the_identifier(desk):
+    store, ids, _ = desk
+    ticket, _ = store.create_ticket(
+        ids["alpha-user"], "备忘", "仅自己可见", "do-not-query"
+    )
+    model = Script(PLAN)
+    reply = ask(desk, model, f"不要打开工单 {ticket['id']}，这条请求先终止。")
+    assert not reply["sources"] and not reply["draft"]
+    assert not model.calls and not reply["metrics"]["tool_calls"]
+
+
+def test_user_withdrawal_and_model_cancellation_do_not_read_or_mutate(desk):
+    result = ask(
+        desk,
+        Script({**PLAN, "action": "cancel", "lookup": True}),
+        MESSAGE + "请先暂停。",
+    )
+    assert result["metrics"]["tool_calls"] == 0 and not result["draft"]
+    assert not desk[0].page_drafts(desk[1]["alpha-user"])["items"]
+
+
+def test_never_promote_negated_fragment_to_a_positive_title(desk):
+    result = ask(
+        desk, Script(PLAN), "会议室的 X33 没有频繁断网，实际是外壳有裂纹。需要报修。"
+    )
+    assert result["blocking_issues"] and not result["draft"]
+
+
+def test_summary_exposes_location_before_source_text_and_preserves_user_input(desk):
+    reply = ask(desk, Script(PLAN), MESSAGE)
+    body = reply["draft"]["description"]
+    assert "会议室" in body.splitlines()[0] and body.endswith(MESSAGE)
+    assert len(body.splitlines()) >= 2
+    very_long = MESSAGE + "甲" * (8000 - len(MESSAGE))
+    assert ask(desk, Script(PLAN), very_long)["draft"]["description"] == very_long

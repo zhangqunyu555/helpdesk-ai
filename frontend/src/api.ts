@@ -129,6 +129,9 @@ const messages: Record<string, string> = {
   SEARCH_TOO_BROAD: "匹配内容太多，请补充设备型号或错误码。",
   SOURCE_CHANGED: "手册刚刚换版，请重新检索。",
   QUEUE_COUNTS_OUT_OF_SYNC: "汇总数据需要核对，请联系管理员。",
+  AI_QUEUE_TIMEOUT: "等待模型处理超时，请稍后重试或手动填写。",
+  QUOTA_SERVICE_UNAVAILABLE: "额度服务暂不可用，仍可手动填写和检索手册。",
+  draft_description_too_long: "合并后的草稿超过 8000 字，请精简后再试。",
   AI_QUEUE_FULL: "当前请求较多，队列已满，请稍后重试。",
 };
 
