@@ -9,6 +9,7 @@ from collections import Counter, defaultdict
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from scripts.benchmarks import resources
 from scripts.benchmarks.load import percentile, stats
 
 
@@ -197,6 +198,12 @@ def report(folder, *, pilot=False):
             samples[key] = hashlib.sha256(raw).hexdigest()
             data.append(trial)
         groups[label] = combine(data)
+        if manifest.get("sample_resources") and label != "burst":
+            groups[label]["resources"] = resources.report(
+                data, resources.roles(manifest["replicas"], manifest["gateway"])
+            )
+        elif any("resources" in w for w in data):
+            raise ValueError("Unexpected resource series")
     if (
         len(seen) != evidence["completed"]
         or len(seen) > sql["tickets"]

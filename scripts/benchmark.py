@@ -15,6 +15,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 import httpx
+from benchmarks import resources
 from benchmarks.fixtures import SIZES, audit, login, seed, verify_summary
 from benchmarks.load import CLIENTS, burst, join_timings, measure, mix
 from stack_check import ROOT, api_url, gateway_url, stack
@@ -98,7 +99,7 @@ def identity(root, before):
     }
 
 
-async def phase(urls, tokens, tasks, seconds):
+async def phase(urls, tokens, tasks, seconds, *, ids=(), roles=()):
     async with AsyncExitStack() as ctx:
         clients = [
             await ctx.enter_async_context(
@@ -116,7 +117,13 @@ async def phase(urls, tokens, tasks, seconds):
             )
             for url in urls
         ]
-        return await measure(clients, tokens, tasks, seconds)
+        if not ids or not seconds:
+            return await measure(clients, tokens, tasks, seconds)
+        async with asyncio.TaskGroup() as group:
+            monitor = group.create_task(resources.collect(ids, roles, seconds))
+            value = await measure(clients, tokens, tasks, seconds)
+        value["resources"] = monitor.result()
+        return value
 
 
 def run(opts):
@@ -146,6 +153,9 @@ def run(opts):
             "window_seconds": opts.seconds,
             "seed": 42,
         }
+        roles = resources.roles(opts.replicas, opts.gateway)
+        if opts.sample_resources:
+            data["sample_resources"] = True
         save(data, "manifest")
         with stack(root, opts.replicas, gateway=opts.gateway) as (compose, _):
             urls = (
@@ -182,11 +192,18 @@ def run(opts):
                                 )
 
                 asyncio.run(warm(url))
+            ids = (
+                resources.targets(compose, opts.replicas, opts.gateway)
+                if opts.sample_resources
+                else []
+            )
             completed = set()
             reports = {}
 
             def record(label, tasks, duration):
-                value = asyncio.run(phase(urls, tokens, tasks, duration))
+                value = asyncio.run(
+                    phase(urls, tokens, tasks, duration, ids=ids, roles=roles)
+                )
                 logs = compose(
                     "logs",
                     "--no-color",
@@ -261,6 +278,11 @@ def main():
         action="store_true",
         help="Measure through the health-checked HAProxy ingress",
     )
+    cli.add_argument(
+        "--sample-resources",
+        action="store_true",
+        help="Take Docker CPU and memory snapshots every 30 seconds during timed windows",
+    )
     cli.add_argument("--replicas", type=int, choices=[1, 2], default=1)
     cli.add_argument("--repeat", type=int, choices=range(1, 6), default=1)
     cli.add_argument("--output", type=Path, required=True, help="New local directory")
@@ -275,6 +297,8 @@ def main():
         cli.error(
             "Choose distinct rates 1–200, 5–1800 seconds and multiples of 50 requests"
         )
+    if opts.sample_resources and opts.seconds < 30:
+        cli.error("Resource sampling requires a window of at least 30 seconds")
     run(opts)
 
 
