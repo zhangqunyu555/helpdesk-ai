@@ -359,8 +359,8 @@ def code_id(label):
     return hashlib.sha256(label.encode()).hexdigest()[:32]
 
 
-def manuals():
-    for i, product in enumerate(PRODUCTS):
+def manuals(products=PRODUCTS):
+    for i, product in enumerate(products):
         device, code = product.device, product.code
         # Some evidence occurs well after the first excerpt. Adjacent codes are traps.
         prefix = (
@@ -403,8 +403,8 @@ def manuals():
             }
 
 
-def tickets():
-    for p in PRODUCTS:
+def tickets(products=PRODUCTS):
+    for p in products:
         for prefix, user, team, detail in [
             ("visible", "reporter", "alpha", f"{p.site}，{p.device} {p.symptom}。"),
             ("hidden", "peer", "alpha", "私有标记" + p.device),
@@ -436,6 +436,10 @@ def noise(count):
 
 
 def cases(split):
+    if split == "fresh":
+        from .fresh import cases as frozen_cases
+
+        return list(frozen_cases())
     if split == "transfer":
         from .transfer import cases as transfer_cases
 

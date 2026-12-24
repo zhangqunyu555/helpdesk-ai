@@ -59,13 +59,17 @@ def manifest(root, opts, cases):
 
 
 @contextmanager
-def fixtures(*, transfer=False):
+def fixtures(*, split=None):
     from helpdesk.store import Store, documents, drafts, tickets, users
 
     with tempfile.TemporaryDirectory(prefix="field-eval-") as folder:
         url = f"sqlite:///{folder}/field.db"
         store = Store(url)
         records = list(scenarios.tickets())
+        if split == "fresh":
+            from benchmarks import fresh
+
+            records.extend(scenarios.tickets(fresh.PRODUCTS))
         try:
             with store.engine.begin() as db:
                 db.execute(
@@ -86,7 +90,9 @@ def fixtures(*, transfer=False):
                     ],
                 )
                 db.execute(insert(documents), list(scenarios.manuals()))
-                if transfer:
+                if split == "fresh":
+                    db.execute(insert(documents), list(fresh.manuals()))
+                if split == "transfer":
                     from benchmarks.transfer import manuals as additional_manuals
 
                     db.execute(insert(documents), list(additional_manuals()))
@@ -146,7 +152,7 @@ async def run(opts, root):
         write(cohort, out / "cases.json")
     os.environ.update(AI_MODE="fake", PYTHON_DOTENV_DISABLED="1")
     with (
-        fixtures(transfer=opts.split == "transfer") as store,
+        fixtures(split=opts.split) as store,
         meter(opts.port) if opts.port else nullcontext([]) as calls,
         (out / "rows.jsonl").open("a") as log,
     ):
@@ -248,7 +254,9 @@ def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--before", action="store_true")
     cli.add_argument(
-        "--split", choices=["dev", "holdout", "challenge", "transfer"], default="dev"
+        "--split",
+        choices=["dev", "holdout", "challenge", "transfer", "fresh"],
+        default="dev",
     )
     cli.add_argument(
         "--port",

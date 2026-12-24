@@ -403,15 +403,38 @@ def check_revision_pair(group, left, right):
         check(changed == {"guarded.py"})
 
 
+def check_fresh(before, after):
+    from scripts.benchmarks import fresh
+
+    for item in (before, after):
+        check(item["split"] == "fresh" and item["mode"] == "local-model")
+        check(
+            item["model_tag"] == fresh.MODEL and item["cohort_sha256"] == fresh.COHORT
+        )
+    check(
+        before["app_sha256"] == fresh.BASELINE
+        and after["app_sha256"] == fresh.CANDIDATE
+    )
+    check(before["strategy"] == "single" and before["encoder"] is None)
+    check(after["strategy"] == "guarded" and after["encoder"] == fresh.ENCODER)
+
+
 def reproduce(folder, names):
     results = {}
+    controls = {
+        "control-single-bge": "field-dev-after",
+        "control-guarded-lexical": "field-dev-after",
+        "control-fresh-single-bge": "field-fresh-after",
+        "control-fresh-guarded-lexical": "field-fresh-after",
+    }
     for name in sorted(names):
-        if name in ("control-single-bge", "control-guarded-lexical"):
-            paired = compare(folder / name, folder / "field-dev-after")
+        if name in controls:
+            check(controls[name] in names)
+            paired = compare(folder / name, folder / controls[name])
             a, b = paired["before"], paired["after"]
             check(a["app_sha256"] == b["app_sha256"] and a["revision"] == b["revision"])
             check(b["strategy"] == "guarded" and b["encoder"])
-            if name == "control-single-bge":
+            if name.endswith("single-bge"):
                 check(a["strategy"] == "single" and a["encoder"] == b["encoder"])
             else:
                 check(a["strategy"] == b["strategy"] and not a["encoder"])
@@ -443,6 +466,12 @@ def reproduce(folder, names):
                     ),
                 )
                 results[group] = compare(*phases)
+                if group == "field-fresh":
+                    paired = results[group]
+                    check_fresh(
+                        paired["common"] | paired["before"],
+                        paired["common"] | paired["after"],
+                    )
         else:
             results[name] = verify_run(folder / name)
     validate_pairs(results)

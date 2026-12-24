@@ -1,4 +1,7 @@
+import hashlib
 import json
+import random
+import re
 from collections import Counter
 
 import pytest
@@ -189,3 +192,63 @@ def test_slow_provider_usage_belongs_to_timed_out_request(monkeypatch):
             release.set()
             server.shutdown()
             thread.join(timeout=2)
+
+
+def test_frozen_acceptance_cases_have_new_assets_and_complete_labels():
+    from scripts.benchmarks import fresh
+
+    previous = [
+        c
+        for split in ("dev", "holdout", "challenge", "transfer")
+        for c in scenarios.cases(split)
+    ]
+    cases = scenarios.cases("fresh")
+    random.Random(42).shuffle(cases)
+    assert (
+        hashlib.sha256(json.dumps(cases, sort_keys=True).encode()).hexdigest()
+        == fresh.COHORT
+    )
+    assert len(cases) == 120
+    assert {r["split"] for r in cases} == {"fresh"}
+    assert len({r["device"] for r in cases}) == 12
+    assert Counter(r["expected"] for r in cases) == {
+        "draft": 24,
+        "clarify": 24,
+        "reference": 24,
+        "abstain": 12,
+        "cancel": 12,
+        "ticket": 12,
+        "denied": 12,
+    }
+    assert set(Counter(r["family"] for r in cases).values()) == {12}
+    for key in ("id", "message", "device", "site", "code", "doc", "ticket"):
+        assert {r[key] for r in cases if key in r}.isdisjoint(
+            r[key] for r in previous if key in r
+        ), key
+    for key in ("id", "message"):
+        assert len({r[key] for r in cases}) == len(cases)
+    originals = [*scenarios.manuals(), *fresh.manuals()]
+    docs = {d["id"]: d for d in originals}
+    assert len(originals) == len(docs) == 10_000
+    orders = {t["id"]: t for t in scenarios.tickets(fresh.PRODUCTS)}
+    assert len(orders) == 36
+    for c in cases:
+        if "doc" in c:
+            target = docs[c["doc"]]
+            assert target["team_id"] == "alpha"
+            assert c["phrase"] in target["text"] and c["phrase"] not in c["message"]
+            assert any(
+                d["team_id"] == "beta" and c["code"] in d["text"] for d in originals
+            )
+        if "ticket" in c:
+            order = orders[c["ticket"]]
+            assert (order["requester_id"] == "reporter") == (c["expected"] == "ticket")
+        if c["expected"] == "draft":
+            assert c["device"] in c["message"].upper() and c["site"] in c["message"]
+            assert re.search(c["cue"], c["message"])
+        if c["expected"] == "clarify":
+            assert c["ask"]
+        if c["family"] == "owner":
+            assert c["site"] not in c["message"]
+        if c["expected"] == "cancel":
+            assert "tool" not in c

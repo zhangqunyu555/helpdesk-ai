@@ -464,3 +464,47 @@ def test_browser_recheck_requires_the_same_dispatch_after_resolution():
     ):
         with pytest.raises(ValueError):
             check_browser("browser-hybrid", {**result, **bad})
+
+
+def test_new_case_acceptance_does_not_allow_swapping_the_model_data_or_candidate():
+    from scripts.benchmarks import fresh
+    from scripts.recheck_evidence import check_fresh
+
+    base = {
+        "split": "fresh",
+        "mode": "local-model",
+        "cohort_sha256": fresh.COHORT,
+        "model_tag": fresh.MODEL,
+        "strategy": "single",
+        "encoder": None,
+        "app_sha256": fresh.BASELINE,
+    }
+    candidate = {
+        **base,
+        "strategy": "guarded",
+        "encoder": fresh.ENCODER,
+        "app_sha256": fresh.CANDIDATE,
+    }
+    check_fresh(base, candidate)
+    for patch in (
+        {"mode": "fake"},
+        {"model_tag": "another"},
+        {"cohort_sha256": "another"},
+        {"split": "dev"},
+        {"strategy": "single"},
+        {"encoder": None},
+        {"app_sha256": fresh.BASELINE},
+    ):
+        with pytest.raises(ValueError):
+            check_fresh(base, {**candidate, **patch})
+    for patch in (
+        {"mode": "fake"},
+        {"model_tag": "another"},
+        {"cohort_sha256": "another"},
+        {"split": "dev"},
+        {"strategy": "guarded"},
+        {"encoder": fresh.ENCODER},
+        {"app_sha256": fresh.CANDIDATE},
+    ):
+        with pytest.raises(ValueError):
+            check_fresh({**base, **patch}, candidate)
