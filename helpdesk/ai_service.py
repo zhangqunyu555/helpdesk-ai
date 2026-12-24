@@ -24,7 +24,7 @@ MAX_TOOL_CALLS = 8
 MAX_MODEL_CALLS = 6
 MAX_OUTPUT_TOKENS = 1200
 MAX_REPORTED_TOKENS = 16000
-STRATEGIES = ("single", "multi", "fixed")
+STRATEGIES = ("single", "multi", "fixed", "guarded")
 
 
 class DraftContent(BaseModel):
@@ -471,8 +471,18 @@ async def _langchain_reply(
             base_url=os.environ.get("OPENAI_BASE_URL") or None,
             timeout=20,
             max_retries=0,
-            max_tokens=MAX_OUTPUT_TOKENS,
+            max_tokens=420 if role == "planner" else MAX_OUTPUT_TOKENS,
+            **({"temperature": 0} if role == "planner" else {}),
         )
+
+    if strategy == "guarded":
+        from helpdesk.guarded import reply
+
+        with tracing_context(enabled=False):
+            decision = await reply(
+                message, existing, read_tools, model_for, budget, trace, transcript
+            )
+        return DraftReply.model_validate(decision)
 
     def captured_message(message):
         # Deliberately exclude provider metadata, credentials and HTTP transport.
@@ -832,7 +842,8 @@ async def generate_draft(
             )
         event = (
             "reference_only"
-            if mode == "fake" and not reply.blocking_issues and _reference_only(message)
+            if not reply.blocking_issues
+            and ((mode == "fake" and _reference_only(message)) or strategy == "guarded")
             else "clarification"
         )
         trace.append({"event": event, "saved": False})

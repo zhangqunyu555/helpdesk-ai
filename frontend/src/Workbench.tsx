@@ -40,7 +40,7 @@ export function Workbench({
   const [message, setMessage] = useState("");
   const [choice, choose] = useState<Choice>({});
   const [memoryTick, refreshMemory] = useState(0);
-  const [strategy, setStrategy] = useState("single");
+  const [strategy, setStrategy] = useState("guarded");
   const [result, setResult] = useState<AIResult | null>(null);
   const [draft, setDraft] = useState<Draft | null>(null);
   const [title, setTitle] = useState("");
@@ -173,7 +173,7 @@ export function Workbench({
         method: "POST",
         body: jsonBody({
           message,
-          strategy,
+          strategy: info?.ai_mode === "langchain" ? strategy : "single",
           memory: Object.values(choice).some(Boolean) ? choice : undefined,
           ...(draft && !confirmed
             ? { draft_id: draft.id, expected_version: draft.version }
@@ -449,9 +449,16 @@ export function Workbench({
                 value={strategy}
                 onChange={(event) => setStrategy(event.target.value)}
               >
-                <option value="single">单助手</option>
-                <option value="multi">诊断与起草分开</option>
-                <option value="fixed">先检索，再起草</option>
+                <option value="guarded">受控起草 · 核对原文</option>
+                {info.strategies?.includes("single") && (
+                  <option value="single">单助手</option>
+                )}
+                {info.strategies?.includes("multi") && (
+                  <option value="multi">诊断与起草分开</option>
+                )}
+                {info.strategies?.includes("fixed") && (
+                  <option value="fixed">先检索，再起草</option>
+                )}
               </select>
             </label>
           )}
@@ -515,7 +522,9 @@ export function Workbench({
                     助手回复{" "}
                     <span>
                       {result.mode === "fake" ? "模拟" : "真实"} /{" "}
-                      {result.strategy}
+                      {result.strategy === "guarded"
+                        ? "受控起草"
+                        : result.strategy}
                     </span>
                   </>
                 )}

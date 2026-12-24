@@ -12,7 +12,12 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def configure_demo(temp):
+def configure_demo(temp, *, model_port=None):
+    for key in list(os.environ):
+        if key.startswith(
+            ("OPENAI_", "LANGCHAIN_", "LANGSMITH_", "BGE_")
+        ) or key.lower() in ("http_proxy", "https_proxy", "all_proxy"):
+            del os.environ[key]
     sys.path.insert(0, str(ROOT))
     os.chdir(ROOT)
     os.environ.update(
@@ -31,14 +36,28 @@ def configure_demo(temp):
         RABBITMQ_URL="",
         OTEL_EXPORTER_OTLP_ENDPOINT="",
     )
-    for var in ("OPENAI_API_KEY", "LANGCHAIN_API_KEY", "LANGSMITH_API_KEY"):
-        os.environ.pop(var, None)
+    if model_port is not None:
+        if type(model_port) is not int or not 1024 <= model_port <= 65535:
+            raise ValueError("Use a local model port above 1023")
+        os.environ.update(
+            AI_MODE="langchain",
+            AI_GUARDED_ONLY="1",
+            OPENAI_MODEL="default_model",
+            OPENAI_API_KEY="local-only",
+            OPENAI_BASE_URL=f"http://127.0.0.1:{model_port}/v1",
+            NO_PROXY="127.0.0.1,localhost",
+        )
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--port", type=int, default=0, help="0 selects a free loopback port"
+    )
+    parser.add_argument(
+        "--model-port",
+        type=int,
+        help="Opt in to a trusted OpenAI-compatible model on 127.0.0.1",
     )
     args = parser.parse_args()
     if not 0 <= args.port <= 65535:
@@ -52,7 +71,7 @@ def main():
             [str(python), "-B", str(Path(__file__).resolve()), *sys.argv[1:]],
         )
     with tempfile.TemporaryDirectory(prefix="desk-demo-") as temp:
-        configure_demo(temp)
+        configure_demo(temp, model_port=args.model_port)
         import uvicorn
 
         from main import app
@@ -66,7 +85,10 @@ def main():
             )
             print(f"http://127.0.0.1:{sock.getsockname()[1]}/", flush=True)
             print(
-                "临时 SQLite · 模拟模型 · 退出后清空。按 Control+C 结束。", flush=True
+                "临时 SQLite · "
+                + ("本机推理" if args.model_port else "模拟模型")
+                + " · 退出后清空。按 Control+C 结束。",
+                flush=True,
             )
             # Only use the temporary SQL queue. Compose uses the real broker worker.
             with subprocess.Popen(

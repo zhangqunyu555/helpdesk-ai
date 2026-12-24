@@ -82,6 +82,7 @@ services:
       REDIS_URL: redis://:${DESK_REDIS_PASSWORD:?run scripts/init_env.py}@redis:6379/0
       JWT_SECRET: ${DESK_JWT_SECRET:?run scripts/init_env.py}
       METRICS_TOKEN: ${DESK_METRICS_TOKEN:-}
+      AI_GUARDED_ONLY: "1"
       AI_MODE: ${DESK_AI_MODE:-off}
       OPENAI_MODEL: ${DESK_OPENAI_MODEL:-}
       OPENAI_BASE_URL: ${DESK_OPENAI_BASE_URL:-}

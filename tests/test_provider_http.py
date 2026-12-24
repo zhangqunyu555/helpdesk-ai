@@ -180,3 +180,29 @@ def test_provider_failure_is_redacted_and_manual_path_still_works(tmp_path, prov
             == 201
         )
         assert len(calls) == 1
+
+
+def test_operator_can_pin_guarded_generation_before_any_provider_call(
+    tmp_path, provider, monkeypatch
+):
+    calls, _ = provider
+    monkeypatch.setenv("AI_GUARDED_ONLY", "1")
+    with TestClient(create_app(f"sqlite:///{tmp_path / 'pinned.db'}")) as c:
+        assert c.get("/api/info").json()["strategies"] == ["guarded"]
+        login = c.post(
+            "/auth/login", json={"username": "alpha-user", "password": "DemoPass123!"}
+        ).json()
+        auth = {"Authorization": "Bearer " + login["access_token"]}
+        for strategy in ("single", "multi", "fixed"):
+            denied = c.post(
+                "/ai/draft",
+                headers=auth,
+                json={"strategy": strategy, "message": "一楼 A100 无法联网。"},
+            )
+            assert (
+                denied.status_code == 422
+                and denied.json()["detail"] == "GUARDED_REQUIRED"
+            )
+        response = c.post("/ai/draft", headers=auth, json={"message": "取消这次操作。"})
+        assert response.is_success and response.json()["strategy"] == "guarded"
+        assert not calls

@@ -92,7 +92,7 @@ class GraphDecision(VersionInput):
 
 class AIInput(BaseModel):
     memory: MemoryUse | None = None
-    strategy: Literal["single", "multi", "fixed"] = "single"
+    strategy: Literal["single", "multi", "fixed", "guarded"] | None = None
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     message: str = Field(min_length=1, max_length=8000)
     draft_id: str | None = Field(default=None, max_length=64)
@@ -174,6 +174,10 @@ def create_app(
         version="1.0.0",
         lifespan=lifespan,
         openapi_url="/openapi.json" if settings.demo else None,
+    )
+    guarded_only = os.getenv("AI_GUARDED_ONLY", "0") == "1"
+    strategies = (
+        ["guarded"] if guarded_only else ["guarded", "single", "multi", "fixed"]
     )
     application.state.store = store
     application.state.resources = resources
@@ -260,6 +264,8 @@ def create_app(
             "demo": settings.demo,
             "version": application.version,
         }
+        if settings.ai_mode == "langchain":
+            public["strategies"] = strategies
         if not settings.demo:
             return public
         return {
@@ -271,7 +277,9 @@ def create_app(
             "redis": resources.client is not None,
             "mq": bool(os.getenv("RABBITMQ_URL")),
             "local_worker": os.getenv("DEMO_WORKER") == "1",
-            "strategies": ["single", "multi", "fixed"],
+            "strategies": strategies
+            if settings.ai_mode == "langchain"
+            else ["single", "multi", "fixed"],
         }
 
     @application.post("/auth/login")
@@ -497,6 +505,13 @@ def create_app(
     async def ai_draft(body: AIInput, user: User, request: Request):
         if settings.ai_mode == "off":
             raise HTTPException(503, "AI_DISABLED")
+        strategy = body.strategy or (
+            "guarded"
+            if settings.ai_mode == "langchain" and (guarded_only or not settings.demo)
+            else "single"
+        )
+        if settings.ai_mode == "langchain" and strategy not in strategies:
+            raise HTTPException(422, "GUARDED_REQUIRED")
         if (body.draft_id is None) != (body.expected_version is None):
             raise HTTPException(422, "DRAFT_ID_AND_VERSION_REQUIRED_TOGETHER")
 
@@ -522,7 +537,7 @@ def create_app(
                             body.message,
                             body.draft_id,
                             body.expected_version,
-                            strategy=body.strategy,
+                            strategy=strategy,
                             memory=body.memory,
                             expected_scope=(user["team_id"], user["role"]),
                             session_version=request.state.session_version,
@@ -534,7 +549,7 @@ def create_app(
                     return result
                 finally:
                     telemetry.active.dec()
-                    telemetry.inference.labels(settings.ai_mode, body.strategy).observe(
+                    telemetry.inference.labels(settings.ai_mode, strategy).observe(
                         perf_counter() - started
                     )
 

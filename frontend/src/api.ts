@@ -80,6 +80,7 @@ export type Job = {
 };
 export type Info = {
   ai_mode: string;
+  strategies?: string[];
   demo: boolean;
   database?: string;
   model?: string | null;
@@ -117,6 +118,8 @@ const messages: Record<string, string> = {
   AGENT_REQUIRED: "此功能仅对处理人员开放。",
   DOCUMENT_NOT_FOUND: "未找到可更新的本团队资料，请核对资料 ID。",
   ai_timeout: "生成超时，已结束本次等待，请稍后重试。",
+  GUARDED_REQUIRED: "服务端已启用受控起草，请刷新页面再试。",
+  ai_invalid_plan: "助手两次都没有返回有效格式。请补充现场信息或手动填写草稿。",
   ai_generation_failed: "模型调用失败，请检查服务端配置后重试。",
   AI_SCOPE_CHANGED: "团队或角色已变化，本轮结果已停止返回，请重新登录后重试。",
   DRAFT_NOT_FOUND: "这份草稿不可见或已不存在，请回到我的草稿重新选择。",
