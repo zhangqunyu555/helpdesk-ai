@@ -20,8 +20,10 @@ from sqlalchemy import (
     Table,
     Text,
     and_,
+    case,
     create_engine,
     event,
+    func,
     insert,
     inspect,
     or_,
@@ -31,6 +33,8 @@ from sqlalchemy import (
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
+
+from helpdesk.observability import request_id
 
 
 class DomainError(Exception):
@@ -64,13 +68,22 @@ drafts = Table(
     Column("confirmed_version", Integer),
     Column("updated_at", String(40), nullable=False, server_default=""),
 )
-Index("ix_drafts_owner_updated", drafts.c.team_id, drafts.c.owner_id, drafts.c.updated_at, drafts.c.id)
+Index(
+    "ix_drafts_owner_updated",
+    drafts.c.team_id,
+    drafts.c.owner_id,
+    drafts.c.updated_at,
+    drafts.c.id,
+)
 tickets = Table(
     "tickets",
     metadata,
     Column("id", String(32), primary_key=True),
     Column("team_id", String(32), nullable=False, index=True),
     Column("requester_id", String(32), ForeignKey("users.id"), nullable=False),
+    Column(
+        "assignee_id", String(32), ForeignKey("users.id", name="fk_ticket_assignee")
+    ),
     Column("title", String(200), nullable=False),
     Column("description", Text, nullable=False),
     Column("status", String(16), nullable=False),
@@ -78,6 +91,27 @@ tickets = Table(
     Column("source_draft_id", String(32), ForeignKey("drafts.id"), unique=True),
     Column("created_at", String(40), nullable=False),
 )
+Index(
+    "ix_tickets_queue",
+    tickets.c.team_id,
+    tickets.c.assignee_id,
+    tickets.c.status,
+    tickets.c.created_at,
+    tickets.c.id,
+)
+ticket_events = Table(
+    "ticket_events",
+    metadata,
+    Column("ticket_id", String(32), ForeignKey("tickets.id"), primary_key=True),
+    Column("version", Integer, primary_key=True),
+    Column("kind", String(20), nullable=False),
+    Column("actor_id", String(32), ForeignKey("users.id"), nullable=False),
+    Column("actor", String(80), nullable=False),
+    Column("note", Text, nullable=False),
+    Column("created_at", String(40), nullable=False),
+    Column("request_id", String(32)),
+)
+
 receipts = Table(
     "receipts",
     metadata,
@@ -180,7 +214,9 @@ class Store:
                 connection.execute("PRAGMA foreign_keys=ON")
 
         metadata.create_all(self.engine)
-        if "updated_at" not in {c["name"] for c in inspect(self.engine).get_columns("drafts")}:
+        if "updated_at" not in {
+            c["name"] for c in inspect(self.engine).get_columns("drafts")
+        }:
             # Older standalone demos used create_all without an Alembic version.
             # Add only the missing column. Never assign a made-up date to old records.
             with self.engine.begin() as connection:
@@ -203,15 +239,18 @@ class Store:
             yield session
 
     @staticmethod
-    def _user(session, user_id, *, expected_scope=None):
+    def _user(session, user_id, *, expected_scope=None, lock=False):
         query = select(users).where(users.c.id == user_id)
-        if expected_scope is not None:
+        if lock or expected_scope is not None:
             # A role change must serialize with the final short AI write.
             query = query.with_for_update()
         row = session.execute(query).mappings().first()
         if row is None:
             raise DomainError(401, "UNAUTHENTICATED")
-        if expected_scope is not None and (row["team_id"], row["role"]) != expected_scope:
+        if (
+            expected_scope is not None
+            and (row["team_id"], row["role"]) != expected_scope
+        ):
             raise DomainError(403, "AI_SCOPE_CHANGED")
         return {key: row[key] for key in ("id", "username", "team_id", "role")}
 
@@ -304,6 +343,7 @@ class Store:
             "id": uuid4().hex,
             "team_id": user["team_id"],
             "requester_id": user["id"],
+            "assignee_id": None,
             "title": title,
             "description": description,
             "status": "open",
@@ -319,6 +359,7 @@ class Store:
             ("alpha-user", "alpha", "requester"),
             ("alpha-peer", "alpha", "requester"),
             ("alpha-agent", "alpha", "agent"),
+            ("alpha-backup", "alpha", "agent"),
             ("beta-user", "beta", "requester"),
             ("beta-agent", "beta", "agent"),
         ]
@@ -424,6 +465,65 @@ class Store:
         with Session(self.engine) as session:
             return self._ticket(session, self._user(session, uid), tid)
 
+    @staticmethod
+    def _record(session, user, ticket, kind, note=""):
+        # (ticket, version) identifies a single durable change. A replay is not a change.
+        session.execute(
+            insert(ticket_events).values(
+                ticket_id=ticket["id"],
+                version=ticket["version"],
+                kind=kind,
+                actor_id=user["id"],
+                actor=user["username"],
+                note=note,
+                created_at=ticket["created_at"]
+                if kind == "created"
+                else datetime.now(UTC).isoformat(),
+                request_id=request_id.get() or None,
+            )
+        )
+
+    def _insert_ticket(self, session, user, ticket):
+        session.execute(insert(tickets).values(**ticket))
+        self._record(session, user, ticket, "created")
+
+    def timeline(self, uid, tid):
+        with Session(self.engine) as session:
+            ticket = self._ticket(session, self._user(session, uid), tid)
+            # READ COMMITTED can observe a later write between these two reads.
+            # Limit to the visible snapshot instead of mixing versions.
+            query = (
+                select(ticket_events)
+                .where(
+                    ticket_events.c.ticket_id == tid,
+                    ticket_events.c.version <= ticket["version"],
+                )
+                .order_by(ticket_events.c.version)
+            )
+            return {
+                "ticket": ticket,
+                "events": [dict(row) for row in session.execute(query).mappings()],
+            }
+
+    def ticket_summary(self, uid):
+        with Session(self.engine) as session:
+            user = self._user(session, uid)
+            counts = {"open": 0, "in_progress": 0, "resolved": 0, "mine": 0}
+            query = (
+                select(
+                    tickets.c.status,
+                    func.count(),
+                    func.sum(case((tickets.c.assignee_id == uid, 1), else_=0)),
+                )
+                .where(self._ticket_filter(user))
+                .group_by(tickets.c.status)
+            )
+            for state, total, mine in session.execute(query):
+                counts[state] = total
+                if state == "in_progress" and user["role"] == "agent":
+                    counts["mine"] = int(mine)
+            return counts
+
     def create_ticket(self, uid, title, description, key):
         title, description = self._content(title, description)
         fingerprint = self._fingerprint(
@@ -441,7 +541,7 @@ class Store:
                 if existing is not None:
                     return existing, False
                 ticket = self._new_ticket(user, title, description)
-                session.execute(insert(tickets).values(**ticket))
+                self._insert_ticket(session, user, ticket)
                 session.execute(
                     insert(receipts).values(
                         user_id=uid,
@@ -454,30 +554,63 @@ class Store:
         except IntegrityError as error:
             return self._recover_receipt(uid, key, fingerprint, error)
 
-    def update_ticket(self, uid, tid, status, expected_version):
+    @staticmethod
+    def _transition(user, ticket, status):
+        """Return the event and new assignee, or reject a forbidden transition."""
+        uid, state, owner = user["id"], ticket["status"], ticket["assignee_id"]
+        if state == "resolved" and status == "open" and uid == ticket["requester_id"]:
+            return "reopened", None
+        if user["role"] != "agent":
+            raise DomainError(403, "AGENT_REQUIRED")
+        if state == "in_progress" and owner is not None and owner != uid:
+            raise DomainError(403, "NOT_ASSIGNEE")
+        if status == "in_progress" and (
+            state == "open" or (state == "in_progress" and owner is None)
+        ):
+            # A ticket carried over from before assignment tracking needs a claim.
+            return "claimed", uid
+        if status == state:
+            return None, owner
+        if state == "in_progress" and owner == uid:
+            if status == "open":
+                return "released", None
+            if status == "resolved":
+                return "resolved", uid
+        raise DomainError(409, "INVALID_STATUS_TRANSITION")
+
+    def update_ticket(self, uid, tid, status, expected_version, note=""):
         self._version(expected_version)
         if status not in ("open", "in_progress", "resolved"):
             raise DomainError(422, "INVALID_STATUS")
+        if not isinstance(note, str) or len(note.strip()) > 1200:
+            raise DomainError(422, "INVALID_NOTE")
+        note = note.strip()
         with self._write() as session:
-            user = self._user(session, uid)
+            user = self._user(session, uid, lock=True)
             ticket = self._ticket(session, user, tid)
-            if user["role"] != "agent":
-                raise DomainError(403, "AGENT_REQUIRED")
             if ticket["version"] != expected_version:
                 raise DomainError(409, "VERSION_CONFLICT")
-            if status == ticket["status"]:
+            kind, owner = self._transition(user, ticket, status)
+            if not kind:
+                if note:
+                    raise DomainError(409, "NO_STATUS_CHANGE")
                 return ticket
-            following = {"open": "in_progress", "in_progress": "resolved"}
-            if following.get(ticket["status"]) != status:
-                raise DomainError(409, "INVALID_STATUS_TRANSITION")
+            if kind in ("resolved", "reopened", "released") and not note:
+                raise DomainError(422, "NOTE_REQUIRED")
             changed = session.execute(
                 update(tickets)
-                .where(tickets.c.id == tid, tickets.c.version == expected_version)
-                .values(status=status, version=expected_version + 1)
+                .where(
+                    tickets.c.id == tid,
+                    tickets.c.version == expected_version,
+                    self._ticket_filter(user),
+                )
+                .values(status=status, version=expected_version + 1, assignee_id=owner)
             )
             if changed.rowcount != 1:
                 raise DomainError(409, "VERSION_CONFLICT")
-            return self._ticket(session, user, tid)
+            current = self._ticket(session, user, tid)
+            self._record(session, user, current, kind, note)
+            return current
 
     def create_draft(self, uid, title, description, *, expected_scope=None):
         title, description = self._content(title, description)
@@ -502,7 +635,9 @@ class Store:
         with Session(self.engine) as session:
             return self._draft(session, self._user(session, uid), did)
 
-    def update_draft(self, uid, did, title, description, expected_version, *, expected_scope=None):
+    def update_draft(
+        self, uid, did, title, description, expected_version, *, expected_scope=None
+    ):
         title, description = self._content(title, description)
         self._version(expected_version)
         with self._write() as session:
@@ -520,7 +655,9 @@ class Store:
                     drafts.c.status == "editable",
                 )
                 .values(
-                    title=title, description=description, version=expected_version + 1,
+                    title=title,
+                    description=description,
+                    version=expected_version + 1,
                     updated_at=datetime.now(UTC).isoformat(timespec="microseconds"),
                 )
             )
@@ -567,13 +704,15 @@ class Store:
                             status="confirmed",
                             ticket_id=ticket["id"],
                             confirmed_version=expected_version,
-                            updated_at=datetime.now(UTC).isoformat(timespec="microseconds"),
+                            updated_at=datetime.now(UTC).isoformat(
+                                timespec="microseconds"
+                            ),
                             version=expected_version + 1,
                         )
                     )
                     if changed.rowcount != 1:
                         raise DomainError(409, "VERSION_CONFLICT")
-                    session.execute(insert(tickets).values(**ticket))
+                    self._insert_ticket(session, user, ticket)
                     created = True
                 session.execute(
                     insert(receipts).values(
@@ -654,12 +793,29 @@ class Store:
             ).decode()
         return {"items": items, "next_cursor": next_cursor}
 
-    def page_tickets(self, uid, limit=20, cursor=None, status=None):
+    def page_tickets(
+        self, uid, limit=20, cursor=None, status=None, *, mine=False, q=""
+    ):
         if status is not None and status not in ("open", "in_progress", "resolved"):
             raise DomainError(422, "INVALID_STATUS")
         with Session(self.engine) as session:
             user = self._user(session, uid)
             query = select(tickets).where(self._ticket_filter(user))
+            if mine:
+                if user["role"] != "agent":
+                    raise DomainError(403, "AGENT_REQUIRED")
+                query = query.where(
+                    tickets.c.assignee_id == uid, tickets.c.status == "in_progress"
+                )
+            if q.strip():
+                term = q.strip()
+                query = query.where(
+                    or_(
+                        tickets.c.id.startswith(term, autoescape=True),
+                        tickets.c.title.contains(term, autoescape=True),
+                        tickets.c.description.contains(term, autoescape=True),
+                    )
+                )
             if status is not None:
                 query = query.where(tickets.c.status == status)
             return self._page(

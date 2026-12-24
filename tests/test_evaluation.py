@@ -125,7 +125,11 @@ def test_unknown_placeholders_expose_old_probe_gap_and_new_regression():
         ],
     }
     # The two minimal fixtures preserve the original false negatives.
-    affected = [item for item in examples if item["id"].startswith("observed_unknown_placeholder_")]
+    affected = [
+        item
+        for item in examples
+        if item["id"].startswith("observed_unknown_placeholder_")
+    ]
     assert len(affected) == 2
     for record in affected:
         assert (

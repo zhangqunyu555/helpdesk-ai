@@ -34,7 +34,7 @@ def test_migrations_adopt_v1_without_losing_rows(tmp_path):
         )
         assert (
             connection.scalar(text("SELECT version_num FROM alembic_version"))
-            == "003_draft_history"
+            == "004_ticket_history"
         )
         assert {"document_jobs", "outbox", "document_heads"} <= set(
             inspect(connection).get_table_names()

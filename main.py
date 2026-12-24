@@ -11,7 +11,7 @@ from typing import Annotated, Literal
 
 import jwt
 from dotenv import load_dotenv
-from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
+from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, Response
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, ConfigDict, Field
@@ -48,6 +48,7 @@ class VersionInput(BaseModel):
 
 
 class StatusInput(VersionInput):
+    note: str = Field(default="", max_length=1200)
     status: Literal["open", "in_progress", "resolved"]
 
 
@@ -184,8 +185,10 @@ def create_app(
         built = ROOT / "frontend" / "dist" / "index.html"
         if built.exists():
             return FileResponse(built, headers={"Cache-Control": "no-cache"})
-        return HTMLResponse("<!doctype html><title>Helpdesk API</title><h1>Helpdesk API</h1>"
-                            "<p>Build the web client with npm --prefix frontend run build.</p>")
+        return HTMLResponse(
+            "<!doctype html><title>Helpdesk API</title><h1>Helpdesk API</h1>"
+            "<p>Build the web client with npm --prefix frontend run build.</p>"
+        )
 
     @application.get("/api/info")
     def info():
@@ -232,6 +235,14 @@ def create_app(
     def get_ticket(ticket_id: str, user: User):
         return store.get_ticket(user["id"], ticket_id)
 
+    @application.get("/tickets/{ticket_id}/timeline")
+    def timeline(ticket_id: str, user: User):
+        return store.timeline(user["id"], ticket_id)
+
+    @application.get("/api/tickets/summary")
+    def summary(user: User):
+        return store.ticket_summary(user["id"])
+
     @application.post("/tickets")
     def create_ticket(body: Content, user: User, key: Key, response: Response):
         ticket, created = store.create_ticket(
@@ -243,7 +254,7 @@ def create_app(
     @application.patch("/tickets/{ticket_id}")
     def update_ticket(ticket_id: str, body: StatusInput, user: User):
         return store.update_ticket(
-            user["id"], ticket_id, body.status, body.expected_version
+            user["id"], ticket_id, body.status, body.expected_version, body.note
         )
 
     @application.post("/drafts", status_code=201)
@@ -273,11 +284,13 @@ def create_app(
     @application.get("/api/tickets")
     def page_tickets(
         user: User,
+        q: str = Query(default="", max_length=100),
+        mine: bool = False,
         limit: int = 20,
         cursor: str | None = None,
         status: Literal["open", "in_progress", "resolved"] | None = None,
     ):
-        return store.page_tickets(user["id"], limit, cursor, status)
+        return store.page_tickets(user["id"], limit, cursor, status, mine=mine, q=q)
 
     @application.get("/api/drafts")
     def page_drafts(

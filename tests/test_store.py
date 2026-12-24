@@ -109,7 +109,7 @@ def test_ticket_transitions_require_agent_and_version(domain):
         "VERSION_CONFLICT", lambda: store.update_ticket(agent, tid, "resolved", 1)
     )
     assert store.update_ticket(agent, tid, "in_progress", 2) == active
-    resolved = store.update_ticket(agent, tid, "resolved", 2)
+    resolved = store.update_ticket(agent, tid, "resolved", 2, "复测恢复")
     assert resolved["version"] == 3
     assert_error(
         "INVALID_STATUS_TRANSITION", lambda: store.update_ticket(agent, tid, "open", 3)
