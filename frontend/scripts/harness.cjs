@@ -10,12 +10,25 @@ const button = (p, name) => p.getByRole("button", { name, exact: true });
 const waitText = (p, text) =>
   p.getByText(text, { exact: false }).first().waitFor();
 const shot = async (p, file) => {
-  if (process.env.DESK_SHOTS)
+  if (!process.env.DESK_SHOTS) return;
+  // A sticky sidebar follows the last click into the middle of full-page captures.
+  const position = await p.evaluate(() => {
+    const previous = { top: window.scrollY, left: window.scrollX };
+    window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+    return previous;
+  });
+  try {
     await p.screenshot({
       path: path.join(process.env.DESK_SHOTS, file + ".png"),
       fullPage: true,
       animations: "disabled",
     });
+  } finally {
+    await p.evaluate(
+      (offset) => window.scrollTo({ ...offset, behavior: "instant" }),
+      position,
+    );
+  }
 };
 async function run(test, { modelPort, encoder } = {}) {
   const server = spawn(
