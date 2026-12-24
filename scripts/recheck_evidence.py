@@ -548,6 +548,7 @@ def check_supplements(base):
         "field-roles-after",
         "field-roles-tuned",
         "field-roles-literal",
+        "field-roles-dispatch",
     ):
         record = load(label)
         check(record["model"] == diagnostic["model"])
@@ -558,28 +559,50 @@ def check_supplements(base):
             )
         else:
             check_role_replay(record, cases)
-    for name in ("browser", "browser-hybrid"):
+    for name in ("browser", "browser-hybrid", "browser-confirmed"):
         item = load(name)
         check(item["model"] == diagnostic["model"])
-        result = item["result"]
+        check_browser(name, item["result"])
+
+
+def check_browser(name, result):
+    check(
+        result["confirms"] == 1
+        and result["resolved"]
+        and result["history"]
+        and not result["frontendErrors"]
+    )
+    a, b = result["steps"]
+    check(a["blockers"] and not a["saved"] and b["saved"] and b["citations"])
+    generations = [a, b]
+    if name != "browser":
+        check([r["method"] for r in result["searches"]] == ["hybrid", "lexical"])
         check(
-            result["confirms"] == 1
-            and result["resolved"]
-            and result["history"]
-            and not result["frontendErrors"]
-        )
-        a, b = result["steps"]
-        check(a["blockers"] and not a["saved"] and b["saved"] and b["citations"])
-        check(all(step["tokens"] > 0 and step["model_calls"] > 0 for step in (a, b)))
-        if name == "browser-hybrid":
-            check([r["method"] for r in result["searches"]] == ["hybrid", "lexical"])
-            check(
-                all(
-                    not r["model_calls"] and r["first"] == "alpha-network"
-                    for r in result["searches"]
-                )
+            all(
+                not r["model_calls"] and r["first"] == "alpha-network"
+                for r in result["searches"]
             )
-            check(result["reference"]["citations"] and not result["reference"]["saved"])
+        )
+        check(result["reference"]["citations"] and not result["reference"]["saved"])
+        generations.append(result["reference"])
+    check(
+        all(
+            step["tokens"] > 0
+            and step["model_calls"] > 0
+            and step["api_ms"] > 0
+            and step["browser_ms"] > 0
+            for step in generations
+        )
+    )
+    if name == "browser-confirmed":
+        check(
+            result.get("dispatch")
+            == {
+                "header": "设备 A100 · 地点 二楼会议室",
+                "events": 3,
+                "unchanged": True,
+            }
+        )
 
 
 def main():

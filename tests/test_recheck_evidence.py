@@ -427,3 +427,40 @@ def test_final_location_run_must_match_inputs_and_change_only_planner():
     ):
         with pytest.raises(ValueError):
             check_revision_pair("field-release-challenge", sample, item)
+
+
+def test_browser_recheck_requires_the_same_dispatch_after_resolution():
+    import json
+    from pathlib import Path
+
+    from scripts.recheck_evidence import check_browser
+
+    data = json.loads(
+        (
+            Path(__file__).resolve().parents[1] / "docs/evidence/browser-hybrid.json"
+        ).read_bytes()
+    )
+    result = data["result"]
+    check_browser("browser-hybrid", result)
+    with pytest.raises(ValueError):
+        check_browser("browser-confirmed", result)
+    detail = {"header": "设备 A100 · 地点 二楼会议室", "events": 3, "unchanged": True}
+    check_browser("browser-confirmed", {**result, "dispatch": detail})
+    for bad in (
+        {"header": "设备 二楼会议室 · 地点 A100"},
+        {"events": 2},
+        {"unchanged": False},
+    ):
+        with pytest.raises(ValueError):
+            check_browser(
+                "browser-confirmed", {**result, "dispatch": {**detail, **bad}}
+            )
+    for bad in (
+        {"confirms": 2},
+        {"frontendErrors": ["UnhandledError"]},
+        {"reference": {**result["reference"], "saved": True}},
+        {"reference": {**result["reference"], "tokens": 0}},
+        {"steps": [{**result["steps"][0], "saved": True}, result["steps"][1]]},
+    ):
+        with pytest.raises(ValueError):
+            check_browser("browser-hybrid", {**result, **bad})

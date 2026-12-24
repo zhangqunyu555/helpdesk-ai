@@ -1,0 +1,136 @@
+{
+  "synthetic": true,
+  "scope": "Independent replay of four selected failures. One later message confirms the device, with and without the original context. Temporary SQLite. No submitted ticket.",
+  "source": "scripts/inspect_resume.py",
+  "revision": "de26c41adc19680b4a0c2bb852a20ae20850e04e",
+  "model": "mlx/Qwen3-4B-Instruct-2507-4bit@50d4277-mlx-lm0.32.2-t0",
+  "results": [
+    {
+      "id": "v01-notes",
+      "confirmation": "设备编号是 N112。",
+      "first": {
+        "saved": false,
+        "contains_facts": false,
+        "roles_match": false,
+        "fields": null,
+        "requested_evidence": null,
+        "questions": 1
+      },
+      "plain": {
+        "saved": false,
+        "contains_facts": false,
+        "roles_match": false,
+        "fields": null,
+        "requested_evidence": null,
+        "questions": 2
+      },
+      "resumed": {
+        "saved": true,
+        "contains_facts": true,
+        "roles_match": true,
+        "fields": {
+          "device": "N112",
+          "site": "东侧会议室"
+        },
+        "requested_evidence": null,
+        "questions": 0
+      }
+    },
+    {
+      "id": "v04-notes",
+      "confirmation": "设备编号是 S521。",
+      "first": {
+        "saved": false,
+        "contains_facts": false,
+        "roles_match": false,
+        "fields": null,
+        "requested_evidence": null,
+        "questions": 1
+      },
+      "plain": {
+        "saved": false,
+        "contains_facts": false,
+        "roles_match": false,
+        "fields": null,
+        "requested_evidence": null,
+        "questions": 2
+      },
+      "resumed": {
+        "saved": true,
+        "contains_facts": true,
+        "roles_match": true,
+        "fields": {
+          "device": "S521",
+          "site": "收货口"
+        },
+        "requested_evidence": null,
+        "questions": 0
+      }
+    },
+    {
+      "id": "v05-notes",
+      "confirmation": "设备编号是 F899。",
+      "first": {
+        "saved": false,
+        "contains_facts": false,
+        "roles_match": false,
+        "fields": null,
+        "requested_evidence": null,
+        "questions": 1
+      },
+      "plain": {
+        "saved": false,
+        "contains_facts": false,
+        "roles_match": false,
+        "fields": null,
+        "requested_evidence": null,
+        "questions": 2
+      },
+      "resumed": {
+        "saved": true,
+        "contains_facts": true,
+        "roles_match": true,
+        "fields": {
+          "device": "F899",
+          "site": "南门"
+        },
+        "requested_evidence": null,
+        "questions": 0
+      }
+    },
+    {
+      "id": "v04-mixed",
+      "confirmation": "设备编号是 S521。",
+      "first": {
+        "saved": false,
+        "contains_facts": false,
+        "roles_match": false,
+        "fields": null,
+        "requested_evidence": false,
+        "questions": 1
+      },
+      "plain": {
+        "saved": false,
+        "contains_facts": false,
+        "roles_match": false,
+        "fields": null,
+        "requested_evidence": false,
+        "questions": 2
+      },
+      "resumed": {
+        "saved": true,
+        "contains_facts": true,
+        "roles_match": true,
+        "fields": {
+          "device": "S521",
+          "site": "收货口"
+        },
+        "requested_evidence": true,
+        "questions": 0
+      }
+    }
+  ],
+  "drafts": 4,
+  "tickets": 0,
+  "model_calls": 12
+}
