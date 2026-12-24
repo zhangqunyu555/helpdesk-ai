@@ -8,9 +8,11 @@ import re
 import time
 from collections import Counter
 from dataclasses import dataclass
+from uuid import uuid4
 
 import httpx
 
+BASE = "d6ca8018c43c60fb4c20bef03f0272a566659404"
 CLIENTS = 48
 REQUESTERS = [f"r{i:05d}" for i in range(40)]
 AGENTS = [f"a{i:02d}" for i in range(8)]
@@ -173,6 +175,8 @@ class Traffic:
             "status": "error",
             "ok": False,
         }
+        if kind == "draft" and key:
+            row["save_key"] = key
         try:
             res = await self.clients[node].request(
                 method, path, json=body, headers=headers
@@ -286,6 +290,7 @@ class Traffic:
                     "description": f"设备 A{100 + n} 重新连接时报告 E{1000 + n}，请协助排查。",
                 },
                 201,
+                uuid4().hex,
             )
             path = "/drafts/" + draft["id"] + "/confirm"
             key = "retry-" + draft["id"]
@@ -397,4 +402,34 @@ async def measure(clients, tokens, tasks, duration):
         "rows": rows,
         "flows": traffic.flows,
         "skipped_by_route": dict(omitted),
+    }
+
+
+def check_saves(attempts, snapshot, *, confirmed, legacy):
+    """Count drafts even when a lost POST prevented confirmation and all later steps."""
+    keys = {row["save_key"] for row in attempts}
+    seen = {row["save_key"] for row in attempts if row["ok"]}
+    total, editable = snapshot["drafts"], snapshot["editable"]
+    links = snapshot["links"]
+    if not (
+        len(keys) == len(attempts)
+        and len(seen) <= total <= len(keys)
+        and 0 <= confirmed <= total == confirmed + editable
+        and legacy == (links is None)
+    ):
+        raise ValueError("Manual draft totals do not match")
+    if links is not None:
+        recorded = {key for key, _ in links}
+        if not (
+            len(links) == total == len(recorded) == len({did for _, did in links})
+            and seen <= recorded <= keys
+        ):
+            raise ValueError("Manual receipt missing or reused")
+    return {
+        "started": len(keys),
+        "acknowledged": len(seen),
+        "drafts": total,
+        "editable": editable,
+        "receipts": len(links) if links is not None else None,
+        "saved_without_success": total - len(seen),
     }

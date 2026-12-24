@@ -10,7 +10,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from scripts.benchmarks import resources
-from scripts.benchmarks.load import percentile, stats
+from scripts.benchmarks.load import BASE, check_saves, percentile, stats
 
 
 def per_minute(windows):
@@ -175,6 +175,7 @@ def report(folder, *, pilot=False):
             json.dumps(manifest[name], sort_keys=True).encode()
         ).hexdigest()
     groups = {}
+    attempts = []
     samples = {}
     seen = set()
     for label in [*(f"mixed-{r}" for r in manifest["rates"]), "burst"]:
@@ -197,6 +198,7 @@ def report(folder, *, pilot=False):
                 seen.add(tid)
             samples[key] = hashlib.sha256(raw).hexdigest()
             data.append(trial)
+            attempts.extend(r for r in trial["rows"] if r["route"] == "draft")
         groups[label] = combine(data)
         if manifest.get("sample_resources") and label != "burst":
             groups[label]["resources"] = resources.report(
@@ -210,7 +212,15 @@ def report(folder, *, pilot=False):
         or set(samples) != set(evidence["runs"])
     ):
         raise ValueError("Incomplete window or workflow set")
-    return {"manifest": metadata, "raw_sha256": samples, "sql": sql, "groups": groups}
+    result = {"manifest": metadata, "raw_sha256": samples, "sql": sql, "groups": groups}
+    if manifest.get("manual_keys"):
+        result["saves"] = check_saves(
+            attempts,
+            evidence["saves"],
+            confirmed=sql["confirmed"],
+            legacy=manifest["revision"] == BASE,
+        )
+    return result
 
 
 def main():

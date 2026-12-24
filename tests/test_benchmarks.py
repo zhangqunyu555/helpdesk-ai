@@ -44,8 +44,11 @@ def test_failed_first_write_stops_the_flow_without_counting_unsent_calls():
 
     from scripts.benchmarks.load import Task
 
+    keys = []
+
     async def run():
         async def failed(request):
+            keys.append(request.headers.get("Idempotency-Key"))
             assert request.url.path == "/drafts"
             return httpx.Response(503, json={"detail": "do not log this private text"})
 
@@ -64,6 +67,7 @@ def test_failed_first_write_stops_the_flow_without_counting_unsent_calls():
     assert data["not_sent"] == 5 and data["overall"]["ok"] == 0
     assert not data["completed_flows"] and data["capacity_skips"] == 0
     assert "secret" not in str(data) and "private text" not in str(data)
+    assert keys[0] and data["rows"][0]["save_key"] == keys[0]
 
 
 def test_server_latency_joins_only_known_request_ids_without_raw_logs():
@@ -215,3 +219,35 @@ def test_high_rate_sweep_retains_time_and_request_bounds(monkeypatch):
             invoke(*rates, seconds=seconds, repeat=repeat)
         assert err.value.code == 2
     assert len(launched) == 2
+
+
+def test_lost_save_is_visible_even_if_the_rest_of_the_flow_never_started():
+    from scripts.benchmarks.load import check_saves
+
+    attempts = [{"save_key": "ok", "ok": True}, {"save_key": "unknown", "ok": False}]
+    audit = {
+        "drafts": 2,
+        "editable": 1,
+        "links": [["ok", "first"], ["unknown", "second"]],
+    }
+    assert check_saves(attempts, audit, confirmed=1, legacy=False) == {
+        "started": 2,
+        "acknowledged": 1,
+        "drafts": 2,
+        "editable": 1,
+        "receipts": 2,
+        "saved_without_success": 1,
+    }
+    old = check_saves(attempts, {**audit, "links": None}, confirmed=1, legacy=True)
+    assert old["saved_without_success"] == 1 and old["receipts"] is None
+    for bad in (
+        {"links": None},
+        {"links": [["ok", "first"]]},
+        {"links": [["ok", "first"], ["unknown", "first"]]},
+        {"links": [["ok", "first"], ["ok", "second"]]},
+        {"links": [["ok", "first"], ["foreign", "second"]]},
+        {"drafts": 1, "editable": 0, "links": [["unknown", "second"]]},
+        {"editable": 0},
+    ):
+        with pytest.raises(ValueError):
+            check_saves(attempts, {**audit, **bad}, confirmed=1, legacy=False)

@@ -118,7 +118,10 @@ def verify_run(folder):
         return json.loads((folder / (file + ".json")).read_bytes())
 
     if name.startswith(("pair-", "soak-", "gateway-")):
-        return report(folder)
+        result = report(folder)
+        if name.startswith("gateway-stress-"):
+            check("saves" in result)
+        return result
     if name in ("before-large", "after-large", "before-std2", "after-standard"):
         return report(folder, pilot=True)
     summary = read("summary")
@@ -141,6 +144,18 @@ def verify_run(folder):
         episodes = read("rows")
         audit(episodes, summary)
         summary["header_matches"] = header_matches(episodes)
+    elif name.startswith("manual-replay-"):
+        from scripts.manual_replay import analyze as manual_results
+
+        rows = read("rows")
+        check(manual_results(**rows) == summary)
+        env = read("manifest")
+        check(
+            env["replicas"] == 2
+            and env["model"] == "off"
+            and env["rounds"] * 2 == summary["pairs"]
+        )
+        summary["manifest"] = {k: v for k, v in env.items() if k != "application_files"}
     elif name.startswith("draft-replay-"):
         from scripts.draft_replay import validate
 
@@ -333,7 +348,14 @@ def validate_pairs(results):
                 for key in ("harness", "model", "mode", "processes", "cases")
             )
         )
-    for label in ("pair", "pair-standard", "soak-40", "gateway-peak", "gateway-stress"):
+    for label in (
+        "pair",
+        "pair-standard",
+        "soak-40",
+        "gateway-peak",
+        "gateway-stress",
+        "manual-replay",
+    ):
         left, right = label + "-before", label + "-after"
         if left in results or right in results:
             check({left, right} <= results.keys())

@@ -212,3 +212,27 @@ def audit_writes(run):
         "incomplete_histories",
     ]
     return dict(zip(names, map(int, raw.split()), strict=True))
+
+
+def draft_snapshot(compose, *, legacy):
+    """All drafts in this stack are new. The baseline predates draft_receipts."""
+    total, editable = map(
+        int,
+        sql(
+            compose, "SELECT COUNT(*),COALESCE(SUM(status='editable'),0) FROM drafts;"
+        ).split(),
+    )
+    links = None
+    if not legacy:
+        rows = sql(
+            compose,
+            """
+            SELECT r.`key`,d.id FROM draft_receipts r LEFT JOIN drafts d
+            ON d.id=r.draft_id AND d.owner_id=r.user_id AND d.team_id=r.team_id
+            AND r.saved_version=1 ORDER BY r.`key`;
+        """,
+        )
+        links = [line.split() for line in rows.splitlines()]
+        if any(did == "NULL" for _, did in links):
+            raise ValueError("Unlinked manual save receipt")
+    return {"drafts": total, "editable": editable, "links": links}

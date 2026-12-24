@@ -16,11 +16,24 @@ from pathlib import Path
 
 import httpx
 from benchmarks import resources
-from benchmarks.fixtures import SIZES, audit, login, seed, verify_summary
-from benchmarks.load import CLIENTS, burst, join_timings, measure, mix
+from benchmarks.fixtures import (
+    SIZES,
+    audit,
+    draft_snapshot,
+    login,
+    seed,
+    verify_summary,
+)
+from benchmarks.load import (
+    BASE,
+    CLIENTS,
+    burst,
+    check_saves,
+    join_timings,
+    measure,
+    mix,
+)
 from stack_check import ROOT, api_url, gateway_url, stack
-
-BASE = "d6ca8018c43c60fb4c20bef03f0272a566659404"
 
 
 @contextmanager
@@ -54,7 +67,7 @@ def add_gateway(root):
             shutil.copy2(ROOT / name, root / name)
 
 
-def identity(root, before):
+def identity(root, before, *, revision=BASE):
     source = [*root.glob("helpdesk/*.py"), *root.glob("migrations/versions/*.py")]
     source += [
         root / f for f in ("main.py", "Dockerfile", "compose.yaml", "requirements.txt")
@@ -71,13 +84,10 @@ def identity(root, before):
             for p in sorted(files)
         }
 
-    revision = (
-        BASE
-        if before
-        else subprocess.check_output(
+    if not before:
+        revision = subprocess.check_output(
             ["git", "rev-parse", "HEAD"], cwd=ROOT, text=True
         ).strip()
-    )
     return {
         "revision": revision,
         "application_files": hashes(root, source),
@@ -149,6 +159,7 @@ def run(opts):
             "rates": opts.rates,
             "model": "off",
             "client_idle_seconds": 2.0,
+            "manual_keys": True,
             "repeat": opts.repeat,
             "window_seconds": opts.seconds,
             "seed": 42,
@@ -198,6 +209,7 @@ def run(opts):
                 else []
             )
             completed = set()
+            attempts = []
             reports = {}
 
             def record(label, tasks, duration):
@@ -213,6 +225,7 @@ def run(opts):
                 )
                 value["timings"] = join_timings(value["rows"], logs)
                 save(value, label)
+                attempts.extend(r for r in value["rows"] if r["route"] == "draft")
                 reports[label] = {
                     k: v for k, v in value.items() if k not in ("rows", "flows")
                 }
@@ -243,8 +256,22 @@ def run(opts):
             for url in urls:
                 verify_summary(compose, url, tokens)
             truth = audit(compose)
+            saves = draft_snapshot(compose, legacy=opts.before)
             save(
-                {"runs": reports, "sql": truth, "completed": len(completed)}, "summary"
+                {
+                    "runs": reports,
+                    "sql": truth,
+                    "completed": len(completed),
+                    "saves": saves,
+                },
+                "summary",
+            )
+            print(
+                "Manual saves",
+                check_saves(
+                    attempts, saves, confirmed=truth["confirmed"], legacy=opts.before
+                ),
+                flush=True,
             )
             print("SQL", truth, flush=True)
             if truth["broken_links"] or not (
