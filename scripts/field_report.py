@@ -59,6 +59,26 @@ def outcomes(rows, strategy):
     }
 
 
+def evidence_stages(rows):
+    """Partition only questions requiring a quote, using visible evidence."""
+    stages = {}
+    for row in rows:
+        c = row["checks"]
+        if "grounded" not in c:
+            continue
+        if not c["returned"]:
+            stage = "unobservable"
+        elif not c["required_read"]:
+            stage = "no_required_read"
+        elif c["evidence_at_3"]:
+            stage = "hit_and_grounded" if c["grounded"] else "hit_but_ungrounded"
+        else:
+            stage = "grounded_beyond_3" if c["grounded"] else "miss_at_3"
+        group = stages.setdefault(row["family"], {})
+        group[stage] = group.get(stage, 0) + 1
+    return stages
+
+
 def title_facts(cases, rows):
     """Secondary diagnostic only. A verbatim description can mask an empty title."""
     requested = drafts = 0
@@ -169,6 +189,7 @@ def verify(folder):
             "provider_statuses": dict(frequencies),
             "diagnostics": outcomes(rows, spec["strategy"]),
             "title_facts": title_facts(cases, rows),
+            "evidence_stages": evidence_stages(rows),
             "usage_calls": sum(r["usage_calls"] for r in rows),
             "meter_wait_over_100ms": sum(
                 r.get("meter_settle_ms", 0) > 100 for r in rows

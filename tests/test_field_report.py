@@ -205,3 +205,40 @@ def test_titles_are_evaluated_independently_of_quoted_description_and_full_score
         "device_and_symptom": 1,
         "drafts_missing_either": ["1", "2", "3"],
     }
+
+
+def test_grounding_funnel_separates_unobservable_from_missing_and_unused_evidence():
+    from scripts.field_report import evidence_stages
+
+    def row(**checks):
+        return {
+            "family": "semantic",
+            "checks": {
+                "grounded": False,
+                "required_read": True,
+                "returned": True,
+                "evidence_at_1": False,
+                "evidence_at_3": False,
+                **checks,
+            },
+        }
+
+    rows = [
+        row(returned=False, required_read=False),
+        row(required_read=False),
+        row(),
+        row(evidence_at_3=True),
+        row(evidence_at_1=True, evidence_at_3=True, grounded=True),
+        row(grounded=True),
+        {"family": "unknown", "checks": {}},
+    ]
+    assert evidence_stages(rows) == {
+        "semantic": {
+            "unobservable": 1,
+            "no_required_read": 1,
+            "miss_at_3": 1,
+            "hit_but_ungrounded": 1,
+            "hit_and_grounded": 1,
+            "grounded_beyond_3": 1,
+        }
+    }
