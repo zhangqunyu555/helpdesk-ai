@@ -116,6 +116,16 @@ class Telemetry:
             ["kind"],
             registry=self.registry,
         )
+        self.db_open = Gauge(
+            "helpdesk_db_circuit_open",
+            "SQL unavailable pending a successful connection and readiness probe",
+            registry=self.registry,
+        )
+        self.db_refused = Counter(
+            "helpdesk_db_refused_total",
+            "Requests refused at login or authentication during SQL outages",
+            registry=self.registry,
+        )
         self.snapshot_up = Gauge(
             "helpdesk_import_snapshot_up",
             "SQL snapshot available",

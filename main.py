@@ -25,11 +25,13 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import event
 from sqlalchemy.exc import SQLAlchemyError
 
 from helpdesk.ai_service import SearchInput, generate_draft, search_references
 from helpdesk.body_limit import BodyLimit
 from helpdesk.config import Settings
+from helpdesk.db_guard import DatabaseGuard
 from helpdesk.embeddings import configured as semantic_index
 from helpdesk.graph_lab import GraphLab
 from helpdesk.jobs import backlog
@@ -138,6 +140,9 @@ def create_app(
         settings.redis_url, limit=int(os.getenv("AI_QUOTA", "12"))
     )
     telemetry = Telemetry(os.getenv("OTEL_EXPORTER_OTLP_ENDPOINT"))
+    db_guard = DatabaseGuard(store)
+    event.listen(store.engine, "handle_error", db_guard.on_error)
+    telemetry.db_open.set_function(lambda: int(db_guard.open))
     graph = (
         GraphLab(os.getenv("GRAPH_CHECKPOINT_PATH", str(data_dir / "graph.sqlite")))
         if settings.demo
@@ -161,9 +166,13 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(_):
+        stop = asyncio.Event()
+        supervisor = asyncio.create_task(db_guard.watch(stop))
         try:
             yield
         finally:
+            stop.set()
+            await supervisor
             resources.close()
             if graph:
                 graph.close()
@@ -181,6 +190,7 @@ def create_app(
         ["guarded"] if guarded_only else ["guarded", "single", "multi", "fixed"]
     )
     application.state.store = store
+    application.state.db_guard = db_guard
     application.state.resources = resources
     application.state.gate = gate
     application.state.search_gate = search_gate
@@ -200,6 +210,7 @@ def create_app(
     async def domain_error(_: Request, error: DomainError):
         retry = {
             "LOGIN_THROTTLED": "60",
+            "STORE_UNAVAILABLE": "1",
             "AI_QUEUE_FULL": "1",
             "SEARCH_QUEUE_FULL": "1",
         }.get(error.code)
@@ -228,6 +239,7 @@ def create_app(
                 audience="helpdesk-agent",
                 issuer="helpdesk-agent",
             )
+            db_guard.require(telemetry.db_refused)
             user = store.get_user(claims["sub"], session_version=claims["ver"])
             if user is None:
                 raise failure
@@ -246,7 +258,7 @@ def create_app(
 
     @application.get("/readyz", include_in_schema=False)
     def ready():
-        if not store.ready() or not resources.ready():
+        if db_guard.open or not store.ready() or not resources.ready():
             return JSONResponse(status_code=503, content={"status": "unavailable"})
         return {"status": "ready"}
 
@@ -287,6 +299,7 @@ def create_app(
 
     @application.post("/auth/login")
     def login(body: LoginInput, request: Request):
+        db_guard.require(telemetry.db_refused)
         name = body.username.strip().lower()
         resources.login_limit(
             name, request.client.host if request.client else "unknown"
@@ -458,7 +471,7 @@ def create_app(
                     401, "UNAUTHENTICATED", headers={"WWW-Authenticate": "Bearer"}
                 )
         try:
-            snapshot = backlog(store)
+            snapshot = None if db_guard.open else backlog(store)
         except SQLAlchemyError:
             snapshot = None
         return Response(
