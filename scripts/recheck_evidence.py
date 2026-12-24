@@ -111,6 +111,36 @@ def visit_overlap(sessions):
     return {"requests": peak(requests), "sessions": peak(spans)}
 
 
+def serial_blocks(trials):
+    """Time eight complete serial flows through the following dashboard reply."""
+    from scripts.counter_cost import BLOCK, TOTAL, WARM
+    from scripts.counter_cost import stats as cost_stats
+
+    pooled, samples = [], []
+    for trial in trials:
+        blocks, seen, end = [], set(), 0
+        for j, view in enumerate(trial["views"]):
+            first = j * BLOCK
+            rows = [
+                s for t in trial["tickets"][first : first + BLOCK] for s in t["steps"]
+            ]
+            rows.append(view["row"])
+            for row in rows:
+                rid = row["request_id"]
+                check(rid and rid not in seen)
+                seen.add(rid)
+                start = round(row["at"] * 1_000_000)
+                # Both start times are rounded to microseconds. Allow one tick.
+                check(start >= 0 and start >= end - 1)
+                end = start + round(row["ms"] * 1000)
+            if first >= WARM:
+                blocks.append((end - round(rows[0]["at"] * 1_000_000)) / 1000)
+        check(len(blocks) == (TOTAL - WARM) // BLOCK)
+        pooled.extend(blocks)
+        samples.append({"position": trial["position"], **cost_stats(blocks)})
+    return {"pooled": cost_stats(pooled), "trials": samples}
+
+
 def verify_run(folder):
     name = folder.name
 
@@ -138,8 +168,10 @@ def verify_run(folder):
         check(spec["scale"] == scale and spec["revision"] == REVISIONS[side])
         check(spec["replicas"] == 1 and spec["model"] == "off")
         check((spec["flow_count"], spec["warm"], spec["block"]) == (TOTAL, WARM, BLOCK))
-        result = analyze(read("rows"), scale, side)
+        trials = read("rows")
+        result = analyze(trials, scale, side)
         check(result == read("summary"))
+        result["serial_blocks"] = serial_blocks(trials)
         result["manifest"] = {k: v for k, v in spec.items() if k != "application_files"}
         return result
     if name.startswith(("pair-", "soak-", "gateway-")):

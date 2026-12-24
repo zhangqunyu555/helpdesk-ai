@@ -131,3 +131,39 @@ def test_require_both_sides_of_count_experiment_with_identical_driver():
     for invalid in (a, {**a, "counts-large-after": row("after", "different")}):
         with pytest.raises(ValueError):
             validate_pairs(invalid)
+
+
+def test_serial_block_includes_the_following_view_and_time_between_requests():
+    from scripts.recheck_evidence import serial_blocks
+
+    trials = sample()
+    for t in trials:
+        clock = 0
+        for idx, ticket in enumerate(t["tickets"]):
+            requests = ticket["steps"].copy()
+            if (idx + 1) % 8 == 0:
+                requests.append(t["views"][idx // 8]["row"])
+            for r in requests:
+                r.update(at=clock / 1000, request_id=f"{t['position']}-{clock}")
+                clock += r["ms"] + 1
+    observed = serial_blocks(trials)
+    assert observed["pooled"]["n"] == 60
+    for trial, record in zip(trials, observed["trials"], strict=True):
+        v = trial["views"][2]["row"]
+        expected = (v["at"] - trial["tickets"][16]["steps"][0]["at"]) * 1000 + v["ms"]
+        assert record["mean_ms"] == round(expected, 3)
+    for mutation in ("overlap", "duplicate", "out_of_order"):
+        changed = deepcopy(trials)
+        trial = changed[0]
+        if mutation == "overlap":
+            trial["tickets"][1]["steps"][1]["at"] = trial["tickets"][1]["steps"][0][
+                "at"
+            ]
+        elif mutation == "duplicate":
+            trial["views"][2]["row"]["request_id"] = trial["views"][1]["row"][
+                "request_id"
+            ]
+        else:
+            trial["views"][2:4] = reversed(trial["views"][2:4])
+        with pytest.raises(ValueError):
+            serial_blocks(changed)
