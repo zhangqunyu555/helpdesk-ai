@@ -663,3 +663,101 @@ def test_context_requires_the_entire_leading_sentence_to_change_its_final_stop(
         assert current in result["draft"]["description"]
     else:
         assert not result["draft"] and result["blocking_issues"]
+
+
+@pytest.mark.parametrize(
+    "phrase,duplicate", [("会议室的 X33", "X33"), ("会议室 X33", "会议室 X33")]
+)
+def test_overlapping_dispatch_fields_require_independent_literal_roles(
+    desk, phrase, duplicate
+):
+    first = {**PLAN, "device": phrase, "site": duplicate}
+    model = Script(first, {"role": "place"})
+    raw = f"{phrase} 频繁断网，没有重启过，请拟报修草稿。"
+    result = ask(desk, model, raw)
+    assert result["draft"]["description"].splitlines()[0] == "设备 X33 · 地点 会议室"
+    assert raw in result["draft"]["description"]
+    assert result["draft"]["title"] == "X33 · 频繁断网"
+    assert result["metrics"]["model_calls"] == 2 and not result["metrics"]["tool_calls"]
+    assert json.loads(model.calls[1][1].content) == {"fragment": "会议室"}
+    assert not any(x.get("decision") == "clarify" for x in result["trace"])
+
+
+@pytest.mark.parametrize("role", ["person", "other"])
+@pytest.mark.parametrize(
+    "fields",
+    [
+        {"device": "门卫的 X33", "site": "X33"},
+        {"device": "X33", "site": "门卫的"},
+        {"device": "X33", "site": "门卫"},
+    ],
+)
+def test_possessive_owner_is_not_a_dispatch_site_or_an_excuse_to_read_a_tool(
+    desk, role, fields
+):
+    model = Script({**PLAN, **fields, "lookup": True}, {"role": role})
+    raw = "门卫的 X33 频繁断网，请拟报修草稿。"
+    result = ask(desk, model, raw)
+    assert result["blocking_issues"] and not result["draft"]
+    assert result["metrics"]["model_calls"] == 2 and not result["metrics"]["tool_calls"]
+    assert json.loads(model.calls[1][1].content) == {"fragment": "门卫"}
+    assert not desk[0].page_drafts(desk[1]["alpha-user"])["items"]
+
+
+@pytest.mark.parametrize(
+    "extra",
+    [
+        {"site": "会议"},
+        {"device": "X330"},
+        {"lookup": True},
+        {"action": "report"},
+    ],
+)
+def test_role_classification_cannot_inject_new_fields(desk, extra):
+    bad = {"role": "place", **extra}
+    model = Script({**PLAN, "device": "会议室的 X33", "site": "X33"}, bad, bad)
+    with pytest.raises(DomainError) as failure:
+        ask(desk, model)
+    assert failure.value.code == "ai_invalid_plan"
+    assert not desk[0].page_drafts(desk[1]["alpha-user"])["items"]
+
+
+def test_observed_site_and_id_are_used_only_after_classification(desk):
+    raw = "校门口的 X33 频繁断网，请拟报修草稿。"
+    model = Script({**PLAN, "site": "校门口的"}, {"role": "place"})
+    reply = ask(desk, model, raw)
+    assert reply["draft"]["description"].splitlines()[0] == "设备 X33 · 地点 校门口"
+    assert raw in reply["draft"]["description"]
+    assert reply["metrics"]["model_calls"] == 2
+
+
+@pytest.mark.parametrize(
+    "raw,values",
+    [
+        ("X33 频繁断网，请拟报修草稿。", {"site": "X33"}),
+        (MESSAGE, {"device": "会议室的 X33", "site": "X33", "missing": ["site"]}),
+        (MESSAGE, {"device": "会议室的 X33", "site": "X33", "action": "clarify"}),
+        (MESSAGE, {"device": "会议室的 X33", "site": "X33", "conflict": True}),
+    ],
+)
+def test_unresolved_or_missing_roles_do_not_trigger_more_inference(desk, raw, values):
+    result = ask(desk, Script({**PLAN, **values}), raw)
+    assert result["blocking_issues"] and not result["draft"]
+    assert result["metrics"]["model_calls"] == 1
+
+
+def test_no_extra_call_for_a_room_with_a_distinct_code(desk):
+    model = Script({**PLAN, "site": "X330"})
+    result = ask(desk, model, "X330 的 X33 频繁断网，请拟草稿。")
+    assert result["draft"]["description"].splitlines()[0] == "设备 X33 · 地点 X330"
+    assert len(model.calls) == 1
+
+
+@pytest.mark.parametrize("prefix", ["并非", "不是", "排除"])
+def test_denied_location_asset_pair_is_never_recovered_by_splitting(desk, prefix):
+    shared = "培训室的 X33"
+    message = prefix + shared + " 频繁断网，设备需要再核实，请先拟草稿。"
+    model = Script({**PLAN, "device": shared, "site": "X33"}, {"role": "place"})
+    response = ask(desk, model, message)
+    assert response["blocking_issues"] and not response["draft"]
+    assert len(model.calls) == 1
