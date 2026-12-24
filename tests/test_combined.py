@@ -98,3 +98,83 @@ def test_inconsistent_usage_and_wrong_load_settings_cannot_pass():
     ):
         with pytest.raises(ValueError):
             check_meter(entry | change)
+
+
+def test_meter_tracks_slow_answers_without_recording_messages_or_response_bodies(
+    monkeypatch,
+):
+    from scripts import local_provider
+    from scripts.combined import check_observations
+
+    class Connection:
+        status = 200
+
+        def __init__(self, host, port, timeout):
+            assert host == "127.0.0.1" and port == 9000 and timeout == 180
+
+        def request(self, *args):
+            pass
+
+        def getresponse(self):
+            return self
+
+        def read(self, limit):
+            return json.dumps(
+                {
+                    "usage": {"prompt_tokens": 31, "completion_tokens": 5},
+                    "choices": [
+                        {
+                            "finish_reason": "tool_calls",
+                            "message": {
+                                "content": "DO NOT STORE",
+                                "tool_calls": [{"id": "private-id"}],
+                            },
+                        }
+                    ],
+                }
+            ).encode()
+
+        def close(self):
+            pass
+
+    monkeypatch.setattr(local_provider.http.client, "HTTPConnection", Connection)
+    meter = Provider(9000)
+    meter.reply_timeout = 180
+    assert meter.infer(b"private prompt")[0] == 200
+    rows = meter.observations()
+    assert "private" not in str(rows) and "DO NOT STORE" not in str(rows)
+    assert rows[0]["finish"] == "tool_calls" and rows[0]["tool_calls"] == 1
+    assert rows[0]["ms"] >= 0
+    summary = {
+        "proxy": meter.snapshot(),
+        "model_usage": meter.usage(),
+        "provider_limit": 2,
+    }
+    check_observations(summary, rows)
+    for altered in (
+        [],
+        rows * 2,
+        [dict(rows[0], input=0)],
+        [dict(rows[0], ms=-1)],
+        [dict(rows[0], sequence=2)],
+    ):
+        with pytest.raises(ValueError):
+            check_observations(summary, altered)
+
+    def missing(self):
+        raise TimeoutError("private reason")
+
+    monkeypatch.setattr(Connection, "getresponse", missing)
+    assert meter.infer(b"more private data")[0] == 502
+    assert meter.observations()[1]["outcome"] == "timeout" and "private" not in str(
+        meter.observations()
+    )
+    with pytest.raises(ValueError):
+        check_observations(
+            {
+                "proxy": meter.snapshot(),
+                "model_usage": meter.usage(),
+                "provider_limit": 2,
+            },
+            meter.observations(),
+        )

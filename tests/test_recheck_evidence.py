@@ -85,6 +85,7 @@ def test_combined_pair_must_compare_the_same_workload():
         "harness": "fixed",
         "seed_tickets": 1000000,
         "seed_manuals": 10000,
+        "observer_timeout_s": 180,
     }
     b = {**a, "revision": "new"}
     validate_pairs({"combined-before": a, "combined-after": b})
@@ -92,6 +93,7 @@ def test_combined_pair_must_compare_the_same_workload():
         ("seconds", 60),
         ("model", "different"),
         ("seed_manuals", 200),
+        ("observer_timeout_s", 60),
         ("harness", "different"),
     ):
         with pytest.raises(ValueError):

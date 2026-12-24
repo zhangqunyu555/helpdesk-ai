@@ -90,6 +90,27 @@ def check_meter(entry):
         raise ValueError("Invalid local model pressure or usage")
 
 
+def check_observations(entry, observations):
+    """A completed application request and a metered generation need not coincide."""
+    check_meter(entry)
+    count = entry["proxy"]["accepted"]
+    if [r["sequence"] for r in observations] != list(range(1, count + 1)):
+        raise ValueError("Missing or repeated model response")
+    for row in observations:
+        if (
+            row["outcome"] != "completed"
+            or not 0 <= row["ms"] < float("inf")
+            or any(
+                type(row[k]) is not int or row[k] < 0
+                for k in ("input", "output", "tool_calls")
+            )
+        ):
+            raise ValueError("Missing or invalid per-call usage")
+    for key in ("input", "output"):
+        if sum(r[key] for r in observations) != entry["model_usage"][key]:
+            raise ValueError("Per-call usage does not reconcile")
+
+
 def harness():
     paths = sorted(
         [
@@ -395,16 +416,30 @@ def main():
             bulk(root, db, env, args.scale)
             tokens = fixtures.login(origins[0], password)
             fixtures.verify_counts(run, origins[1], tokens)
+            # Only the observer keeps waiting for late completions. API and
+            # client deadlines and the request arrival schedule are unchanged.
+            gate.reply_timeout = 180
             data = asyncio.run(exercise(origins, tokens, args.seconds))
             summary = verify_window(data, args.seconds)
             for origin in origins:
                 fixtures.verify_counts(run, origin, tokens)
-            until = time.monotonic() + 70
+            until = time.monotonic() + gate.reply_timeout + 15
             while gate.snapshot()["active"] and time.monotonic() < until:
                 time.sleep(0.2)
             meter = gate.snapshot()
+            data["observations"] = gate.observations()
             if not meter["accepted"] or meter["active"] or meter["failed"]:
-                raise RuntimeError("Local model unavailable or still running")
+                diagnostic = {
+                    "proxy": meter,
+                    "usage": gate.usage(),
+                    "observations": data["observations"],
+                }
+                (args.output / "incomplete.json").write_text(
+                    json.dumps(diagnostic, indent=2) + "\n"
+                )
+                raise RuntimeError(
+                    "Local model unavailable or still running. See incomplete.json"
+                )
             truth = fixtures.audit_writes(run)
             if (
                 truth["broken_links"]
@@ -429,9 +464,10 @@ def main():
                     run("SELECT COUNT(*) FROM drafts WHERE status='editable'")
                 ),
                 proxy=meter,
+                observer_timeout_s=gate.reply_timeout,
                 model_usage=gate.usage(),
             )
-            check_meter(summary)
+            check_observations(summary, data["observations"])
         finally:
             db.dispose()
         for name, value in (("summary", summary), ("rows", data)):

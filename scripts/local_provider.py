@@ -99,12 +99,15 @@ class Provider:
         self.active = self.peak = self.accepted = self.limited = self.failed = 0
         self.pause = time.sleep
         self.delay = 0
+        self.reply_timeout = 55
+        self._observations = []
         self._usage = {"reported": 0, "unreported": 0, "input": 0, "output": 0}
 
     def record_usage(self, data):
         # Count upstream completions independently of client or application success.
         try:
-            usage = json.loads(data)["usage"]
+            body = json.loads(data)
+            usage = body["usage"]
             prompt, completion = usage["prompt_tokens"], usage["completion_tokens"]
         except (KeyError, ValueError, TypeError):
             prompt = completion = None
@@ -115,6 +118,35 @@ class Provider:
                 self._usage["output"] += completion
             else:
                 self._usage["unreported"] += 1
+                return {
+                    "input": None,
+                    "output": None,
+                    "finish": "unknown",
+                    "tool_calls": 0,
+                }
+        choices = body.get("choices")
+        choice = (
+            choices[0]
+            if isinstance(choices, list) and choices and isinstance(choices[0], dict)
+            else {}
+        )
+        msg = choice.get("message")
+        calls = msg.get("tool_calls") if isinstance(msg, dict) else None
+        finish = choice.get("finish_reason")
+        return {
+            "input": prompt,
+            "output": completion,
+            "finish": finish
+            if finish in ("stop", "length", "tool_calls", "content_filter")
+            else "unknown",
+            "tool_calls": len(calls) if isinstance(calls, list) else 0,
+        }
+
+    def observations(self):
+        with self.lock:
+            return sorted(
+                (dict(row) for row in self._observations), key=lambda r: r["sequence"]
+            )
 
     def usage(self):
         with self.lock:
@@ -137,14 +169,19 @@ class Provider:
                 self.limited += 1
                 return 429, b'{"error":{"message":"fixture at capacity"}}'
             self.accepted += 1
+            sequence = self.accepted
             self.active += 1
             self.peak = max(self.peak, self.active)
+        started = time.perf_counter()
+        sample = {"sequence": sequence, "outcome": "invalid"}
         try:
             if self.port is None:
                 self.pause(self.delay)
                 return _scripted(payload)
             # Strip all request headers, including the fixture credential.
-            conn = http.client.HTTPConnection(HOST, self.port, timeout=55)
+            conn = http.client.HTTPConnection(
+                HOST, self.port, timeout=self.reply_timeout
+            )
             try:
                 conn.request(
                     "POST",
@@ -156,17 +193,24 @@ class Provider:
                 data = reply.read(LIMIT + 1)
                 if reply.status != 200 or len(data) > LIMIT:
                     raise ValueError("Unexpected loopback response")
-                self.record_usage(data)
+                sample.update(self.record_usage(data), outcome="completed")
                 return reply.status, data
             finally:
                 conn.close()
-        except (ValueError, KeyError, OSError, http.client.HTTPException):
+        except (ValueError, KeyError, OSError, http.client.HTTPException) as exc:
+            if isinstance(exc, TimeoutError):
+                sample["outcome"] = "timeout"
+            elif isinstance(exc, OSError):
+                sample["outcome"] = "connection"
             with self.lock:
                 self.failed += 1
             return 502, b'{"error":{"message":"local inference failed"}}'
         finally:
             with self.lock:
                 self.active -= 1
+                if self.port is not None:
+                    sample["ms"] = round((time.perf_counter() - started) * 1000, 3)
+                    self._observations.append(sample)
 
 
 @contextmanager

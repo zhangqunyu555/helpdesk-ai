@@ -171,11 +171,12 @@ def verify_run(folder):
                 ]
                 check(group == summarize(data))
     elif name.startswith("combined-"):
-        from scripts.combined import check_meter, verify_window
+        from scripts.combined import check_observations, verify_window
 
-        check_meter(summary)
+        raw = read("rows")
+        check_observations(summary, raw["observations"])
         check(summary["synthetic"] and summary["mode"] == "local-model")
-        expected = verify_window(read("rows"), summary["seconds"])
+        expected = verify_window(raw, summary["seconds"])
         check(all(summary[k] == v for k, v in expected.items()))
         sql = summary["sql"]
         check(sql["tickets"] == sql["sources"] == sql["receipts"] == sql["confirmed"])
@@ -317,6 +318,7 @@ def validate_pairs(results):
                 "harness",
                 "seed_tickets",
                 "seed_manuals",
+                "observer_timeout_s",
             ),
         ),
         (
