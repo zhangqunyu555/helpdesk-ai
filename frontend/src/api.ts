@@ -101,6 +101,7 @@ const messages: Record<string, string> = {
     "暂存报修最多五轮，连同设备信息共 8000 字。请精简内容或开始新的报修。",
   MEMORY_CONTEXT_REQUIRES_NEW_DRAFT: "请先新建草稿再续写暂存描述。",
   AI_DISABLED: "智能起草已关闭，仍可查手册并手动填写。",
+  AI_CLUSTER_BUSY: "当前模型请求已满，请稍后重试。仍可查手册或手动报修。",
   AI_QUOTA_EXCEEDED: "本分钟的生成次数已用完，请稍后重试。",
   INVALID_INPUT: "请核对输入内容及长度后重试。",
   NOT_ASSIGNEE: "只有当前处理人能解决或退回此工单。",

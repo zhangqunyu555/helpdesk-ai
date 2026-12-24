@@ -206,3 +206,64 @@ def test_document_cache_hit_queries_only_authorized_revision_metadata(tmp_path):
     finally:
         event.remove(store.engine, "before_cursor_execute", capture)
         store.engine.dispose()
+
+
+def test_cancel_during_slot_acquisition_still_releases_the_slot():
+    from threading import Event
+
+    from helpdesk.resources import RedisServices
+
+    class Delayed(RedisServices):
+        def claim(self, *args):
+            entered.set()
+            assert gate.wait(2)
+            return "my-grant"
+
+        def release(self, item):
+            released.append(item)
+
+    entered, gate = Event(), Event()
+    released = []
+    service = Delayed()
+
+    async def run():
+        async def work():
+            async with service.generation_slot("alpha", 1, 1):
+                pytest.fail("Cancelled request reached generation")
+
+        task = asyncio.create_task(work())
+        try:
+            assert await asyncio.to_thread(entered.wait, 1)
+            task.cancel()
+            await asyncio.sleep(0)
+        finally:
+            gate.set()
+        with pytest.raises(asyncio.CancelledError):
+            await task
+        assert released == ["my-grant"]
+
+    asyncio.run(run())
+
+
+def test_redis_disconnect_rejects_new_work_but_release_never_loses_an_existing_result():
+    from redis.exceptions import ConnectionError
+
+    from helpdesk.resources import RedisServices
+
+    class Client:
+        connected = False
+
+        def eval(self, *args):
+            if not self.connected:
+                raise ConnectionError("private address")
+            return 1
+
+    service = RedisServices()
+    service.client = Client()
+    with pytest.raises(DomainError, match="QUOTA_SERVICE_UNAVAILABLE"):
+        service.claim("user", 2, 1)
+    service.client.connected = True
+    lease = service.claim("user", 2, 1)
+    service.client.connected = False
+    service.release(lease)
+    assert service.errors == 2

@@ -154,6 +154,9 @@ def create_app(
         queue_size=int(os.getenv("AI_QUEUE_SIZE", "16")),
         wait_timeout=float(os.getenv("AI_QUEUE_TIMEOUT", "5")),
     )
+    cluster_capacity = int(os.getenv("AI_CLUSTER_CONCURRENCY", str(gate.capacity)))
+    if cluster_capacity < 1:
+        raise ValueError("AI_CLUSTER_CONCURRENCY must be positive")
     # Short indexed reads must not wait behind slow, metered generation.
     search_gate = AdmissionGate(
         capacity=int(os.getenv("SEARCH_CONCURRENCY", "8")),
@@ -212,6 +215,7 @@ def create_app(
             "LOGIN_THROTTLED": "60",
             "STORE_UNAVAILABLE": "1",
             "AI_QUEUE_FULL": "1",
+            "AI_CLUSTER_BUSY": "1",
             "SEARCH_QUEUE_FULL": "1",
         }.get(error.code)
         return JSONResponse(
@@ -486,6 +490,12 @@ def create_app(
             "admission": gate.snapshot(),
             "search_admission": search_gate.snapshot(),
             "scope": "single_process",
+            "shared_generation": {
+                "capacity": cluster_capacity,
+                "per_user": gate.per_user,
+            }
+            if resources.client is not None
+            else None,
             "redis": {
                 "enabled": resources.client is not None,
                 "hits": resources.hits,
@@ -532,8 +542,11 @@ def create_app(
             raise HTTPException(422, "DRAFT_ID_AND_VERSION_REQUIRED_TOGETHER")
 
         async def admitted_generation():
-            await asyncio.to_thread(resources.check_quota, user["id"])
-            async with gate.enter(user["id"]) as waited:
+            async with (
+                gate.enter(user["id"]) as waited,
+                resources.generation_slot(user["id"], cluster_capacity, gate.per_user),
+            ):
+                await asyncio.to_thread(resources.check_quota, user["id"])
                 queued = telemetry.tracer.start_span(
                     "ai.queue", start_time=time_ns() - int(waited * 1e9)
                 )

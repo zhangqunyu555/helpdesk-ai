@@ -3,6 +3,7 @@
 import asyncio
 import hashlib
 import json
+import secrets
 from collections import defaultdict, deque
 from contextlib import asynccontextmanager
 from time import monotonic
@@ -89,6 +90,28 @@ return {value, redis.call('TTL', KEYS[1])}
 """
 
 
+# Each member is one generation, never a user or a prompt. Use the Redis clock
+# across replicas. Crashed workers age out even if other leases keep the key hot.
+_LEASE_MS = 90_000  # exceeds the 45s generation deadline; not a provider billing fence
+_CLAIM = """
+local t = redis.call('TIME')
+local now = t[1] * 1000 + math.floor(t[2] / 1000)
+for i = 1, 2 do
+    redis.call('ZREMRANGEBYSCORE', KEYS[i], '-inf', now)
+    if redis.call('ZCARD', KEYS[i]) >= tonumber(ARGV[i]) then return 0 end
+end
+for i = 1, 2 do
+    redis.call('ZADD', KEYS[i], now + tonumber(ARGV[3]), ARGV[4])
+    redis.call('PEXPIRE', KEYS[i], ARGV[3])
+end
+return 1
+"""
+_RELEASE = """
+for i = 1, 2 do redis.call('ZREM', KEYS[i], ARGV[1]) end
+return 1
+"""
+
+
 class RedisServices:
     def __init__(
         self, url=None, *, limit=12, window=60, cache_ttl=120, namespace="helpdesk:v2"
@@ -145,6 +168,53 @@ class RedisServices:
         if used > self.limit:
             raise DomainError(429, "AI_QUOTA_EXCEEDED")
         return {"enabled": True, "remaining": self.limit - used, "reset_in": ttl}
+
+    def claim(self, user_id, capacity, per_user):
+        if self.client is None:
+            return None
+        prefix = self.namespace + ":{generation}"
+        owner = hashlib.sha256(user_id.encode()).hexdigest()
+        keys = (prefix + ":all", prefix + ":" + owner)
+        member = secrets.token_hex(16)
+        try:
+            granted = self.client.eval(
+                _CLAIM, 2, *keys, capacity, per_user, _LEASE_MS, member
+            )
+        except RedisError:
+            self.errors += 1
+            raise DomainError(503, "QUOTA_SERVICE_UNAVAILABLE") from None
+        if granted != 1:
+            raise DomainError(429, "AI_CLUSTER_BUSY")
+        return (*keys, member)
+
+    def release(self, lease):
+        try:
+            self.client.eval(_RELEASE, 2, *lease)
+        except RedisError:
+            # A draft may already be committed. The lease will expire on its own.
+            self.errors += 1
+
+    @asynccontextmanager
+    async def generation_slot(self, user_id, capacity, per_user):
+        request = asyncio.create_task(
+            asyncio.to_thread(self.claim, user_id, capacity, per_user)
+        )
+        lease = None
+        try:
+            try:
+                lease = await asyncio.shield(request)
+            except asyncio.CancelledError:
+                # A Redis command already sent by to_thread cannot be cancelled.
+                # Recover its unique member without starting any model work.
+                try:
+                    lease = await request
+                except DomainError:
+                    pass
+                raise
+            yield
+        finally:
+            if lease is not None:
+                await asyncio.shield(asyncio.to_thread(self.release, lease))
 
     def documents(self, store, uid):
         if self.client is None:

@@ -90,3 +90,51 @@ def test_login_limits_are_shared_and_do_not_store_cleartext_identifiers():
             first.client.delete(*keys)
         first.close()
         second.close()
+
+
+def test_two_independent_gates_share_one_bounded_pool_and_crash_recovery():
+    import asyncio
+
+    url = os.getenv("REDIS_TEST_URL")
+    if not url:
+        pytest.skip("REDIS_TEST_URL not set")
+    name = "helpdesk:leases:" + uuid4().hex
+    first = RedisServices(url, namespace=name)
+    other = RedisServices(url, namespace=name)
+
+    async def check():
+        async with first.generation_slot("a", 2, 1):
+            with pytest.raises(DomainError, match="AI_CLUSTER_BUSY"):
+                async with other.generation_slot("a", 2, 1):
+                    pytest.fail("One user obtained two slots")
+            async with other.generation_slot("b", 2, 1):
+                with pytest.raises(DomainError, match="AI_CLUSTER_BUSY"):
+                    async with first.generation_slot("c", 2, 1):
+                        pytest.fail("Exceeded the cluster cap")
+            async with first.generation_slot("c", 2, 1):
+                pass
+        assert not list(first.client.scan_iter(match=name + ":*"))
+
+        # Simulate the original worker dying without releasing its lease.
+        abandoned = first.claim("d", 1, 1)
+        keys = list(first.client.scan_iter(match=name + ":*"))
+        assert len(keys) == 2
+        for key in keys:
+            assert 0 < first.client.ttl(key) <= 90
+            assert first.client.zcard(key) == 1
+            token = first.client.zrange(key, 0, 0)[0]
+            first.client.zadd(key, {token: 1})
+        async with other.generation_slot("d", 1, 1):
+            first.release(abandoned)
+            with pytest.raises(DomainError, match="AI_CLUSTER_BUSY"):
+                async with first.generation_slot("e", 1, 1):
+                    pytest.fail("A late release erased the new lease")
+        assert not list(first.client.scan_iter(match=name + ":*"))
+
+    try:
+        asyncio.run(check())
+    finally:
+        for key in first.client.scan_iter(match=name + ":*"):
+            first.client.delete(key)
+        first.close()
+        other.close()
