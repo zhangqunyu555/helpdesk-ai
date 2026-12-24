@@ -119,7 +119,7 @@ def verify_run(folder):
 
     if name.startswith(("pair-", "soak-", "gateway-")):
         result = report(folder)
-        if name.startswith("gateway-stress-"):
+        if name.startswith(("gateway-stress-", "gateway-client-")):
             check("saves" in result)
         return result
     if name in ("before-large", "after-large", "before-std2", "after-standard"):
@@ -360,6 +360,14 @@ def validate_pairs(results):
         if left in results or right in results:
             check({left, right} <= results.keys())
             matching(results[left]["manifest"], results[right]["manifest"])
+    pools = ("gateway-client-shared", "gateway-client-slots")
+    if any(k in results for k in pools):
+        check(all(k in results for k in pools))
+        left, right = (results[k]["manifest"] for k in pools)
+        check(left["client_pool"] == "shared" and right["client_pool"] == "slots")
+        check(left["gateway"] and left["revision"] == right["revision"])
+        check(left["application_files_sha256"] == right["application_files_sha256"])
+        matching({**left, "client_pool": "slots"}, right)
     if "visits-before" in results or "visits-after" in results:
         check({"visits-before", "visits-after"} <= results.keys())
         matching(

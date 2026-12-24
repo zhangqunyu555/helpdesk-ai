@@ -529,3 +529,36 @@ def test_visit_overlap_uses_a_shared_clock_and_separates_reading_delays():
     for bad in (visit(), visit((0, -1)), visit((0, 1100), (1, 1000))):
         with pytest.raises(ValueError):
             visit_overlap([bad])
+
+
+def test_pool_comparison_keeps_same_server_and_arrival_plan():
+    from scripts.recheck_evidence import validate_pairs
+
+    settings = {
+        "application_files_sha256": "abc",
+        "revision": "ab1",
+        "rates": [600],
+        "replicas": 2,
+        "gateway": True,
+        "client_pool": "shared",
+    }
+    left = {"gateway-client-shared": {"manifest": settings}}
+
+    def both(**changes):
+        return {
+            **left,
+            "gateway-client-slots": {
+                "manifest": {**settings, "client_pool": "slots", **changes}
+            },
+        }
+
+    validate_pairs(both())
+    for bad in (
+        left,
+        both(client_pool="shared"),
+        both(revision="ab2"),
+        both(application_files_sha256="z"),
+        both(rates=[400]),
+    ):
+        with pytest.raises(ValueError):
+            validate_pairs(bad)

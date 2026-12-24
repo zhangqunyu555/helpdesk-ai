@@ -144,6 +144,24 @@ class AttemptFailed(Exception):
     """Stop dependent calls; an error record has already been written."""
 
 
+class SlotClients:
+    """Each in-flight call owns one HTTP client until its response is read."""
+
+    def __init__(self, clients):
+        self.free = list(clients)
+
+    async def request(self, *args, **kwargs):
+        # Traffic enforces the same cap before either client mode. Do not
+        # queue excess work here: that would change the arrival process.
+        if not self.free:
+            raise RuntimeError("Request count exceeded available client slots")
+        client = self.free.pop()
+        try:
+            return await client.request(*args, **kwargs)
+        finally:
+            self.free.append(client)
+
+
 class Traffic:
     def __init__(self, clients, tokens, start):
         self.clients = clients

@@ -27,6 +27,7 @@ from benchmarks.fixtures import (
 from benchmarks.load import (
     BASE,
     CLIENTS,
+    SlotClients,
     burst,
     check_saves,
     join_timings,
@@ -109,7 +110,8 @@ def identity(root, before, *, revision=BASE):
     }
 
 
-async def phase(urls, tokens, tasks, seconds, *, ids=(), roles=()):
+async def phase(urls, tokens, tasks, seconds, *, ids=(), roles=(), slots=False):
+    connections = 1 if slots else CLIENTS
     async with AsyncExitStack() as ctx:
         clients = [
             await ctx.enter_async_context(
@@ -118,15 +120,17 @@ async def phase(urls, tokens, tasks, seconds, *, ids=(), roles=()):
                     trust_env=False,
                     timeout=15,
                     limits=httpx.Limits(
-                        max_connections=CLIENTS,
-                        max_keepalive_connections=CLIENTS,
+                        max_connections=connections,
+                        max_keepalive_connections=connections,
                         # Expire client connections before Uvicorn's idle cutoff.
                         keepalive_expiry=2.0,
                     ),
                 )
             )
-            for url in urls
+            for url in (urls * CLIENTS if slots else urls)
         ]
+        if slots:
+            clients = [SlotClients(clients)]
         if not ids or not seconds:
             return await measure(clients, tokens, tasks, seconds)
         async with asyncio.TaskGroup() as group:
@@ -159,6 +163,7 @@ def run(opts):
             "rates": opts.rates,
             "model": "off",
             "client_idle_seconds": 2.0,
+            "client_pool": "slots" if opts.slot_clients else "shared",
             "manual_keys": True,
             "repeat": opts.repeat,
             "window_seconds": opts.seconds,
@@ -214,7 +219,15 @@ def run(opts):
 
             def record(label, tasks, duration):
                 value = asyncio.run(
-                    phase(urls, tokens, tasks, duration, ids=ids, roles=roles)
+                    phase(
+                        urls,
+                        tokens,
+                        tasks,
+                        duration,
+                        ids=ids,
+                        roles=roles,
+                        slots=opts.slot_clients,
+                    )
                 )
                 logs = compose(
                     "logs",
@@ -312,6 +325,11 @@ def main():
         help="Measure through the health-checked HAProxy ingress",
     )
     cli.add_argument(
+        "--slot-clients",
+        action="store_true",
+        help="Use one HTTP client per in-flight slot at the same gateway, keeping the total connection limit",
+    )
+    cli.add_argument(
         "--sample-resources",
         action="store_true",
         help="Take Docker CPU and memory snapshots every 30 seconds during timed windows",
@@ -330,6 +348,8 @@ def main():
         cli.error(
             "Choose distinct rates 1–800, 5–1800 seconds and multiples of 50 requests"
         )
+    if opts.slot_clients and not opts.gateway:
+        cli.error("Slot clients require a single gateway endpoint")
     if max(opts.rates) > 200 and (
         opts.seconds > 30 or sum(opts.rates) * opts.seconds * opts.repeat > 200_000
     ):

@@ -251,3 +251,44 @@ def test_lost_save_is_visible_even_if_the_rest_of_the_flow_never_started():
     ):
         with pytest.raises(ValueError):
             check_saves(attempts, {**audit, **bad}, confirmed=1, legacy=False)
+
+
+def test_single_connection_clients_are_exclusive_and_reusable_after_cancellation():
+    import asyncio
+
+    from scripts.benchmarks.load import SlotClients
+
+    class Recorder:
+        def __init__(self):
+            self.busy = False
+
+        async def request(self, method, name, *, release):
+            assert method == "GET" and not self.busy
+            self.busy = True
+            try:
+                await release.wait()
+                return name
+            finally:
+                self.busy = False
+
+    async def run():
+        clients = [Recorder(), Recorder()]
+        slots = SlotClients(clients)
+        gate = asyncio.Event()
+        first, second = [
+            asyncio.create_task(slots.request("GET", name, release=gate))
+            for name in ("a", "b")
+        ]
+        await asyncio.sleep(0)
+        assert all(c.busy for c in clients)
+        with pytest.raises(RuntimeError, match="slot"):
+            await slots.request("GET", "overflow", release=gate)
+        first.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await first
+        gate.set()
+        assert await slots.request("GET", "replacement", release=gate) == "replacement"
+        assert await second == "b"
+        assert all(not c.busy for c in clients)
+
+    asyncio.run(run())
