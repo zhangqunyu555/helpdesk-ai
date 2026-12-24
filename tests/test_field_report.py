@@ -179,3 +179,29 @@ def test_report_separates_missing_final_structure_and_unknown_error_class():
     assert data["finish_on_error"] == {"stop": 3, "tool_calls": 1}
     assert data["error_with_late_count"] == 1
     assert outcomes(rows, "guarded")["ended_without_draft_reply_tool_on_error"] is None
+
+
+def test_titles_are_evaluated_independently_of_quoted_description_and_full_score():
+    from scripts.field_report import title_facts
+
+    cases = [
+        {"id": str(i), "expected": "draft", "device": "M7", "cue": "断线|掉线"}
+        for i in range(5)
+    ] + [{"expected": "abstain", "id": "5"}]
+    rows = [
+        {
+            "id": str(i),
+            "result": {"draft": {"title": title, "description": "M7 断线"}}
+            if title
+            else {},
+        }
+        for i, title in enumerate(
+            ["m7 掉线", "M78 断线", "M7 故障", "EM7 断线", None, "其它设备"]
+        )
+    ]
+    assert title_facts(cases, rows) == {
+        "requested": 5,
+        "drafts": 4,
+        "device_and_symptom": 1,
+        "drafts_missing_either": ["1", "2", "3"],
+    }

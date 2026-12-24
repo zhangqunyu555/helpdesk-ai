@@ -5,6 +5,7 @@ import hashlib
 import json
 import math
 import random
+import re
 import sys
 from collections import Counter
 from pathlib import Path
@@ -55,6 +56,33 @@ def outcomes(rows, strategy):
         )
         if strategy == "single"
         else None,
+    }
+
+
+def title_facts(cases, rows):
+    """Secondary diagnostic only. A verbatim description can mask an empty title."""
+    requested = drafts = 0
+    missing = []
+    for case, row in zip(cases, rows, strict=True):
+        if case["expected"] != "draft":
+            continue
+        requested += 1
+        draft = row["result"].get("draft")
+        if not draft:
+            continue
+        drafts += 1
+        title = draft.get("title", "")
+        device = re.escape(case["device"].upper())
+        if not (
+            re.search(rf"(?<![A-Z0-9]){device}(?![A-Z0-9])", title.upper())
+            and re.search(case["cue"], title)
+        ):
+            missing.append(row["id"])
+    return {
+        "requested": requested,
+        "drafts": drafts,
+        "device_and_symptom": drafts - len(missing),
+        "drafts_missing_either": missing,
     }
 
 
@@ -140,6 +168,7 @@ def verify(folder):
             "encoder": spec["encoder"],
             "provider_statuses": dict(frequencies),
             "diagnostics": outcomes(rows, spec["strategy"]),
+            "title_facts": title_facts(cases, rows),
             "usage_calls": sum(r["usage_calls"] for r in rows),
             "meter_wait_over_100ms": sum(
                 r.get("meter_settle_ms", 0) > 100 for r in rows
