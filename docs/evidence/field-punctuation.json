@@ -1,0 +1,95 @@
+{
+  "model": "mlx/Qwen3-4B-Instruct-2507-4bit@50d4277-mlx-lm0.32.2-t0",
+  "synthetic": true,
+  "revision": "d09222fa7a64f09fa5e3c1661e3e2841c4958882",
+  "source": "scripts/inspect_plan.py --profiles punctuation",
+  "scope": "Fresh planning-only replay of three selected misses and one control. Blockers are measured before the full service checks the literal first sentence.",
+  "results": [
+    {
+      "id": "P037-B101",
+      "calls": 1,
+      "action": "report",
+      "extracted": {
+        "device": "P037",
+        "site": "B101",
+        "symptom": "[nonliteral]"
+      },
+      "missing": [],
+      "conflict": false,
+      "aligned": {
+        "device": "P037",
+        "site": "B101",
+        "symptom": "[nonliteral]"
+      },
+      "blocked": [
+        "symptom"
+      ],
+      "other_blockers": 0,
+      "matches_except_final_stop": true
+    },
+    {
+      "id": "H617-B110",
+      "calls": 1,
+      "action": "report",
+      "extracted": {
+        "device": "H617",
+        "site": "B110",
+        "symptom": "[nonliteral]"
+      },
+      "missing": [],
+      "conflict": false,
+      "aligned": {
+        "device": "H617",
+        "site": "B110",
+        "symptom": "[nonliteral]"
+      },
+      "blocked": [
+        "symptom"
+      ],
+      "other_blockers": 0,
+      "matches_except_final_stop": true
+    },
+    {
+      "id": "L240-B111",
+      "calls": 1,
+      "action": "report",
+      "extracted": {
+        "device": "L240",
+        "site": "B111",
+        "symptom": "[nonliteral]"
+      },
+      "missing": [],
+      "conflict": false,
+      "aligned": {
+        "device": "L240",
+        "site": "B111",
+        "symptom": "[nonliteral]"
+      },
+      "blocked": [
+        "symptom"
+      ],
+      "other_blockers": 0,
+      "matches_except_final_stop": true
+    },
+    {
+      "id": "B492-B114",
+      "calls": 1,
+      "action": "report",
+      "extracted": {
+        "device": "B492",
+        "site": "B114",
+        "symptom": "按一次字母会输入两遍"
+      },
+      "missing": [],
+      "conflict": false,
+      "aligned": {
+        "device": "B492",
+        "site": "B114",
+        "symptom": "按一次字母会输入两遍"
+      },
+      "blocked": [],
+      "other_blockers": 0,
+      "matches_except_final_stop": false
+    }
+  ]
+}

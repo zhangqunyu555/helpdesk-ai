@@ -387,7 +387,9 @@ def validate_pairs(results):
 
 
 def check_revision_pair(group, left, right):
-    if group != "field-transfer" and not group.startswith("field-rerun-"):
+    if group != "field-transfer" and not group.startswith(
+        ("field-rerun-", "field-release-")
+    ):
         return
     check(left["encoder"] and left["encoder"] == right["encoder"])
     check(left["mode"] == right["mode"] == "local-model")
@@ -414,6 +416,19 @@ def reproduce(folder, names):
             else:
                 check(a["strategy"] == b["strategy"] and not a["encoder"])
             results[name] = paired
+        elif name.startswith("field-release-"):
+            split = name.removeprefix("field-release-")
+            control = f"field-rerun-{split}-after"
+            check(control in names)
+            phases = (folder / control, folder / name)
+            check_revision_pair(
+                name,
+                *(
+                    json.loads((phase / "manifest.json").read_bytes())["spec"]
+                    for phase in phases
+                ),
+            )
+            results[name] = compare(*phases)
         elif name.startswith("field-"):
             group = name.rsplit("-", 1)[0]
             if group not in results:
@@ -462,6 +477,27 @@ def check_role_replay(record, cases):
     check(record["drafts"] == saved)
 
 
+def check_locations(record):
+    from scripts.inspect_resume import location_cases, location_pass
+
+    cases = location_cases()
+    rows = record["results"]
+    check(record["cases"] == cases)
+    check(len(rows) == len(cases))
+    check(record["drafts"] == sum(r["saved"] for r in rows))
+    check(record["tickets"] == 0)
+    check(record["model_calls"] == sum(r["calls"] for r in rows))
+    for case, row in zip(cases, rows, strict=True):
+        check(row["id"] == case["id"] and row["ok"] == location_pass(case, row))
+        check(row["calls"] > 0 and row["tokens"] > 0 and row["ms"] > 0)
+        check(
+            all(
+                text in case["message"] or text == "[nonliteral]"
+                for text in (row["fields"] or {}).values()
+            )
+        )
+
+
 def check_supplements(base):
     from scripts.inspect_plan import examples, profile_examples
     from scripts.inspect_resume import CASES
@@ -475,6 +511,24 @@ def check_supplements(base):
     cases = {k: examples_by_id[k] for k in CASES}
     diagnostic = load("field-diagnosis")
     check({r["id"] for r in diagnostic["results"]} == set(examples_by_id))
+    before = load("field-locations-before")
+    after = load("field-locations-after")
+    check(before["revision"] != after["revision"])
+    check(before["script_sha256"] == after["script_sha256"])
+    for record in (before, after):
+        check(record["model"] == diagnostic["model"])
+        check_locations(record)
+    punctuation = load("field-punctuation")
+    check(punctuation["model"] == diagnostic["model"])
+    source = profile_examples("punctuation")
+    check([row["id"] for row in punctuation["results"]] == list(source))
+    for item in punctuation["results"]:
+        check(item["calls"] > 0)
+        if item["matches_except_final_stop"]:
+            check(
+                item["extracted"]["symptom"] == "[nonliteral]"
+                and "symptom" in item["blocked"]
+            )
     profile = load("field-profile")
     check(profile["model"] == diagnostic["model"])
     for mode in ("joined", "separate"):
@@ -493,6 +547,7 @@ def check_supplements(base):
         "field-roles-before",
         "field-roles-after",
         "field-roles-tuned",
+        "field-roles-literal",
     ):
         record = load(label)
         check(record["model"] == diagnostic["model"])

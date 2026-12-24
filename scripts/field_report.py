@@ -123,6 +123,33 @@ def title_facts(cases, rows):
     }
 
 
+def dispatch_fields(cases, rows):
+    """Check field roles separately. Retain the count without an optional device label."""
+    requested = drafts = exact = 0
+    unmatched = []
+    for case, row in zip(cases, rows, strict=True):
+        if case["expected"] != "draft":
+            continue
+        requested += 1
+        draft = row["result"].get("draft")
+        if not draft:
+            continue
+        drafts += 1
+        header = draft.get("description", "").partition("\n")[0]
+        device, site = case["device"], case["site"]
+        exact += header == f"设备 {device} · 地点 {site}"
+        parts = re.fullmatch(r"设备 (\S+)(?: [^·\n]+)? · 地点 (.+)", header)
+        if not parts or parts[1].upper() != device.upper() or parts[2] != site:
+            unmatched.append(case["id"])
+    return {
+        "requested": requested,
+        "drafts": drafts,
+        "exact": exact,
+        "code_first_and_site": drafts - len(unmatched),
+        "unmatched_drafts": unmatched,
+    }
+
+
 def verify(folder):
     spec = json.loads((folder / "manifest.json").read_bytes())["spec"]
     cases = json.loads((folder / "cases.json").read_bytes())
@@ -207,6 +234,7 @@ def verify(folder):
             "diagnostics": outcomes(rows, spec["strategy"]),
             "exceptions": exceptions(rows),
             "title_facts": title_facts(cases, rows),
+            "dispatch_fields": dispatch_fields(cases, rows),
             "evidence_stages": evidence_stages(rows),
             "usage_calls": sum(r["usage_calls"] for r in rows),
             "meter_wait_over_100ms": sum(

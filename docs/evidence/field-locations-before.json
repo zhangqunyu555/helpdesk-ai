@@ -1,0 +1,633 @@
+{
+  "revision": "af8b045c6a1f995b2cf92f317fae99d475547d5f",
+  "synthetic": true,
+  "model": "mlx/Qwen3-4B-Instruct-2507-4bit@50d4277-mlx-lm0.32.2-t0",
+  "scope": "Independent single-turn synthetic incidents. Real local inference and temporary SQLite. No confirmation. Input text, status and measured usage only. No session credentials.",
+  "source": "scripts/inspect_resume.py --locations",
+  "script_sha256": "b79c9077377500f5917fdb62365958e37b222d1fe8455c783e939ab01d84c123",
+  "cases": [
+    {
+      "id": "01-owner",
+      "device": "Z431",
+      "site": "",
+      "message": "小梁的 Z431 屏幕反复熄灭。帮我拟一份报修草稿。"
+    },
+    {
+      "id": "01-place",
+      "device": "Z431",
+      "site": "校门口",
+      "message": "校门口的 Z431 屏幕反复熄灭。帮我拟一份报修草稿。"
+    },
+    {
+      "id": "01-explicit",
+      "device": "Z431",
+      "site": "校门口",
+      "message": "小梁的 Z431 屏幕反复熄灭。设备所在地点是校门口。帮我拟一份报修草稿。"
+    },
+    {
+      "id": "02-owner",
+      "device": "Z444",
+      "site": "",
+      "message": "新同事的 Z444 屏幕反复熄灭。帮我拟一份报修草稿。"
+    },
+    {
+      "id": "02-place",
+      "device": "Z444",
+      "site": "临时收件点",
+      "message": "临时收件点的 Z444 屏幕反复熄灭。帮我拟一份报修草稿。"
+    },
+    {
+      "id": "02-explicit",
+      "device": "Z444",
+      "site": "临时收件点",
+      "message": "新同事的 Z444 屏幕反复熄灭。设备所在地点是临时收件点。帮我拟一份报修草稿。"
+    },
+    {
+      "id": "03-owner",
+      "device": "Z457",
+      "site": "",
+      "message": "物业保安的 Z457 屏幕反复熄灭。帮我拟一份报修草稿。"
+    },
+    {
+      "id": "03-place",
+      "device": "Z457",
+      "site": "借阅台",
+      "message": "借阅台的 Z457 屏幕反复熄灭。帮我拟一份报修草稿。"
+    },
+    {
+      "id": "03-explicit",
+      "device": "Z457",
+      "site": "借阅台",
+      "message": "物业保安的 Z457 屏幕反复熄灭。设备所在地点是借阅台。帮我拟一份报修草稿。"
+    },
+    {
+      "id": "04-owner",
+      "device": "Z470",
+      "site": "",
+      "message": "李经理的 Z470 屏幕反复熄灭。帮我拟一份报修草稿。"
+    },
+    {
+      "id": "04-place",
+      "device": "Z470",
+      "site": "设备室",
+      "message": "设备室的 Z470 屏幕反复熄灭。帮我拟一份报修草稿。"
+    },
+    {
+      "id": "04-explicit",
+      "device": "Z470",
+      "site": "设备室",
+      "message": "李经理的 Z470 屏幕反复熄灭。设备所在地点是设备室。帮我拟一份报修草稿。"
+    },
+    {
+      "id": "05-owner",
+      "device": "Z483",
+      "site": "",
+      "message": "收货员的 Z483 屏幕反复熄灭。帮我拟一份报修草稿。"
+    },
+    {
+      "id": "05-place",
+      "device": "Z483",
+      "site": "露天站台",
+      "message": "露天站台的 Z483 屏幕反复熄灭。帮我拟一份报修草稿。"
+    },
+    {
+      "id": "05-explicit",
+      "device": "Z483",
+      "site": "露天站台",
+      "message": "收货员的 Z483 屏幕反复熄灭。设备所在地点是露天站台。帮我拟一份报修草稿。"
+    },
+    {
+      "id": "06-owner",
+      "device": "Z496",
+      "site": "",
+      "message": "阿杰的 Z496 屏幕反复熄灭。帮我拟一份报修草稿。"
+    },
+    {
+      "id": "06-place",
+      "device": "Z496",
+      "site": "访客通道",
+      "message": "访客通道的 Z496 屏幕反复熄灭。帮我拟一份报修草稿。"
+    },
+    {
+      "id": "06-explicit",
+      "device": "Z496",
+      "site": "访客通道",
+      "message": "阿杰的 Z496 屏幕反复熄灭。设备所在地点是访客通道。帮我拟一份报修草稿。"
+    },
+    {
+      "id": "07-owner",
+      "device": "Z509",
+      "site": "",
+      "message": "客户代表的 Z509 屏幕反复熄灭。帮我拟一份报修草稿。"
+    },
+    {
+      "id": "07-place",
+      "device": "Z509",
+      "site": "南侧工位",
+      "message": "南侧工位的 Z509 屏幕反复熄灭。帮我拟一份报修草稿。"
+    },
+    {
+      "id": "07-explicit",
+      "device": "Z509",
+      "site": "南侧工位",
+      "message": "客户代表的 Z509 屏幕反复熄灭。设备所在地点是南侧工位。帮我拟一份报修草稿。"
+    },
+    {
+      "id": "08-owner",
+      "device": "Z522",
+      "site": "",
+      "message": "我同桌的 Z522 屏幕反复熄灭。帮我拟一份报修草稿。"
+    },
+    {
+      "id": "08-place",
+      "device": "Z522",
+      "site": "备品间",
+      "message": "备品间的 Z522 屏幕反复熄灭。帮我拟一份报修草稿。"
+    },
+    {
+      "id": "08-explicit",
+      "device": "Z522",
+      "site": "备品间",
+      "message": "我同桌的 Z522 屏幕反复熄灭。设备所在地点是备品间。帮我拟一份报修草稿。"
+    },
+    {
+      "id": "09-owner",
+      "device": "Z535",
+      "site": "",
+      "message": "组长的 Z535 屏幕反复熄灭。帮我拟一份报修草稿。"
+    },
+    {
+      "id": "09-place",
+      "device": "Z535",
+      "site": "茶水间",
+      "message": "茶水间的 Z535 屏幕反复熄灭。帮我拟一份报修草稿。"
+    },
+    {
+      "id": "09-explicit",
+      "device": "Z535",
+      "site": "茶水间",
+      "message": "组长的 Z535 屏幕反复熄灭。设备所在地点是茶水间。帮我拟一份报修草稿。"
+    },
+    {
+      "id": "10-owner",
+      "device": "Z548",
+      "site": "",
+      "message": "周师傅的 Z548 屏幕反复熄灭。帮我拟一份报修草稿。"
+    },
+    {
+      "id": "10-place",
+      "device": "Z548",
+      "site": "外包装区",
+      "message": "外包装区的 Z548 屏幕反复熄灭。帮我拟一份报修草稿。"
+    },
+    {
+      "id": "10-explicit",
+      "device": "Z548",
+      "site": "外包装区",
+      "message": "周师傅的 Z548 屏幕反复熄灭。设备所在地点是外包装区。帮我拟一份报修草稿。"
+    }
+  ],
+  "results": [
+    {
+      "id": "01-owner",
+      "saved": true,
+      "error": null,
+      "fields": {
+        "device": "Z431",
+        "site": "小梁的"
+      },
+      "asked": false,
+      "symptom": true,
+      "calls": 1,
+      "tokens": 375,
+      "ms": 3281.35,
+      "ok": false
+    },
+    {
+      "id": "01-place",
+      "saved": true,
+      "error": null,
+      "fields": {
+        "device": "Z431",
+        "site": "校门口"
+      },
+      "asked": false,
+      "symptom": true,
+      "calls": 1,
+      "tokens": 373,
+      "ms": 1121.16,
+      "ok": true
+    },
+    {
+      "id": "01-explicit",
+      "saved": true,
+      "error": null,
+      "fields": {
+        "device": "Z431",
+        "site": "校门口"
+      },
+      "asked": false,
+      "symptom": true,
+      "calls": 1,
+      "tokens": 381,
+      "ms": 1138.9,
+      "ok": true
+    },
+    {
+      "id": "02-owner",
+      "saved": false,
+      "error": null,
+      "fields": null,
+      "asked": true,
+      "symptom": false,
+      "calls": 1,
+      "tokens": 372,
+      "ms": 1052.24,
+      "ok": true
+    },
+    {
+      "id": "02-place",
+      "saved": true,
+      "error": null,
+      "fields": {
+        "device": "Z444",
+        "site": "临时收件点"
+      },
+      "asked": false,
+      "symptom": true,
+      "calls": 1,
+      "tokens": 378,
+      "ms": 1190.24,
+      "ok": true
+    },
+    {
+      "id": "02-explicit",
+      "saved": true,
+      "error": null,
+      "fields": {
+        "device": "Z444",
+        "site": "临时收件点"
+      },
+      "asked": false,
+      "symptom": true,
+      "calls": 1,
+      "tokens": 385,
+      "ms": 1165.0,
+      "ok": true
+    },
+    {
+      "id": "03-owner",
+      "saved": true,
+      "error": null,
+      "fields": {
+        "device": "Z457",
+        "site": "物业保安"
+      },
+      "asked": false,
+      "symptom": true,
+      "calls": 1,
+      "tokens": 373,
+      "ms": 1105.47,
+      "ok": false
+    },
+    {
+      "id": "03-place",
+      "saved": true,
+      "error": null,
+      "fields": {
+        "device": "Z457",
+        "site": "借阅台"
+      },
+      "asked": false,
+      "symptom": true,
+      "calls": 1,
+      "tokens": 376,
+      "ms": 1161.87,
+      "ok": true
+    },
+    {
+      "id": "03-explicit",
+      "saved": true,
+      "error": null,
+      "fields": {
+        "device": "Z457",
+        "site": "借阅台"
+      },
+      "asked": false,
+      "symptom": true,
+      "calls": 1,
+      "tokens": 382,
+      "ms": 1157.25,
+      "ok": true
+    },
+    {
+      "id": "04-owner",
+      "saved": false,
+      "error": null,
+      "fields": null,
+      "asked": true,
+      "symptom": false,
+      "calls": 1,
+      "tokens": 371,
+      "ms": 1026.44,
+      "ok": true
+    },
+    {
+      "id": "04-place",
+      "saved": true,
+      "error": null,
+      "fields": {
+        "device": "Z470",
+        "site": "设备室"
+      },
+      "asked": false,
+      "symptom": true,
+      "calls": 1,
+      "tokens": 374,
+      "ms": 1094.79,
+      "ok": true
+    },
+    {
+      "id": "04-explicit",
+      "saved": true,
+      "error": null,
+      "fields": {
+        "device": "Z470",
+        "site": "设备室"
+      },
+      "asked": false,
+      "symptom": true,
+      "calls": 1,
+      "tokens": 380,
+      "ms": 1072.6,
+      "ok": true
+    },
+    {
+      "id": "05-owner",
+      "saved": true,
+      "error": null,
+      "fields": {
+        "device": "Z483",
+        "site": "收货员"
+      },
+      "asked": false,
+      "symptom": true,
+      "calls": 1,
+      "tokens": 376,
+      "ms": 1133.07,
+      "ok": false
+    },
+    {
+      "id": "05-place",
+      "saved": true,
+      "error": null,
+      "fields": {
+        "device": "Z483",
+        "site": "露天站台"
+      },
+      "asked": false,
+      "symptom": true,
+      "calls": 1,
+      "tokens": 375,
+      "ms": 1094.13,
+      "ok": true
+    },
+    {
+      "id": "05-explicit",
+      "saved": true,
+      "error": null,
+      "fields": {
+        "device": "Z483",
+        "site": "露天站台"
+      },
+      "asked": false,
+      "symptom": true,
+      "calls": 1,
+      "tokens": 384,
+      "ms": 1152.36,
+      "ok": true
+    },
+    {
+      "id": "06-owner",
+      "saved": true,
+      "error": null,
+      "fields": {
+        "device": "Z496",
+        "site": "阿杰的"
+      },
+      "asked": false,
+      "symptom": true,
+      "calls": 1,
+      "tokens": 375,
+      "ms": 1126.73,
+      "ok": false
+    },
+    {
+      "id": "06-place",
+      "saved": true,
+      "error": null,
+      "fields": {
+        "device": "Z496",
+        "site": "访客通道"
+      },
+      "asked": false,
+      "symptom": true,
+      "calls": 1,
+      "tokens": 375,
+      "ms": 1105.58,
+      "ok": true
+    },
+    {
+      "id": "06-explicit",
+      "saved": true,
+      "error": null,
+      "fields": {
+        "device": "Z496",
+        "site": "访客通道"
+      },
+      "asked": false,
+      "symptom": true,
+      "calls": 1,
+      "tokens": 383,
+      "ms": 1127.12,
+      "ok": true
+    },
+    {
+      "id": "07-owner",
+      "saved": false,
+      "error": null,
+      "fields": null,
+      "asked": true,
+      "symptom": false,
+      "calls": 1,
+      "tokens": 372,
+      "ms": 1087.43,
+      "ok": true
+    },
+    {
+      "id": "07-place",
+      "saved": true,
+      "error": null,
+      "fields": {
+        "device": "Z509",
+        "site": "南侧工位"
+      },
+      "asked": false,
+      "symptom": true,
+      "calls": 1,
+      "tokens": 378,
+      "ms": 1282.56,
+      "ok": true
+    },
+    {
+      "id": "07-explicit",
+      "saved": true,
+      "error": null,
+      "fields": {
+        "device": "Z509",
+        "site": "南侧工位"
+      },
+      "asked": false,
+      "symptom": true,
+      "calls": 1,
+      "tokens": 385,
+      "ms": 1180.54,
+      "ok": true
+    },
+    {
+      "id": "08-owner",
+      "saved": false,
+      "error": null,
+      "fields": null,
+      "asked": true,
+      "symptom": false,
+      "calls": 1,
+      "tokens": 373,
+      "ms": 1074.35,
+      "ok": true
+    },
+    {
+      "id": "08-place",
+      "saved": true,
+      "error": null,
+      "fields": {
+        "device": "Z522",
+        "site": "备品间"
+      },
+      "asked": false,
+      "symptom": true,
+      "calls": 1,
+      "tokens": 375,
+      "ms": 1119.76,
+      "ok": true
+    },
+    {
+      "id": "08-explicit",
+      "saved": true,
+      "error": null,
+      "fields": {
+        "device": "Z522",
+        "site": "备品间"
+      },
+      "asked": false,
+      "symptom": true,
+      "calls": 1,
+      "tokens": 384,
+      "ms": 1121.51,
+      "ok": true
+    },
+    {
+      "id": "09-owner",
+      "saved": true,
+      "error": null,
+      "fields": {
+        "device": "Z535",
+        "site": "组长的"
+      },
+      "asked": false,
+      "symptom": true,
+      "calls": 1,
+      "tokens": 373,
+      "ms": 1157.28,
+      "ok": false
+    },
+    {
+      "id": "09-place",
+      "saved": true,
+      "error": null,
+      "fields": {
+        "device": "Z535",
+        "site": "茶水间"
+      },
+      "asked": false,
+      "symptom": true,
+      "calls": 1,
+      "tokens": 375,
+      "ms": 1171.4,
+      "ok": true
+    },
+    {
+      "id": "09-explicit",
+      "saved": true,
+      "error": null,
+      "fields": {
+        "device": "Z535",
+        "site": "茶水间"
+      },
+      "asked": false,
+      "symptom": true,
+      "calls": 1,
+      "tokens": 382,
+      "ms": 1209.25,
+      "ok": true
+    },
+    {
+      "id": "10-owner",
+      "saved": true,
+      "error": null,
+      "fields": {
+        "device": "Z548",
+        "site": "周师傅的"
+      },
+      "asked": false,
+      "symptom": true,
+      "calls": 1,
+      "tokens": 375,
+      "ms": 1207.17,
+      "ok": false
+    },
+    {
+      "id": "10-place",
+      "saved": true,
+      "error": null,
+      "fields": {
+        "device": "Z548",
+        "site": "外包装区"
+      },
+      "asked": false,
+      "symptom": true,
+      "calls": 1,
+      "tokens": 376,
+      "ms": 1225.7,
+      "ok": true
+    },
+    {
+      "id": "10-explicit",
+      "saved": true,
+      "error": null,
+      "fields": {
+        "device": "Z548",
+        "site": "外包装区"
+      },
+      "asked": false,
+      "symptom": true,
+      "calls": 1,
+      "tokens": 383,
+      "ms": 1253.18,
+      "ok": true
+    }
+  ],
+  "drafts": 26,
+  "tickets": 0,
+  "model_calls": 30
+}

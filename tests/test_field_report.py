@@ -270,3 +270,36 @@ def test_visible_unwanted_actions_count_only_observed_outputs():
         "quoted_without_answer": ["wrong"],
         "visible_reads_on_cancel": ["cancel"],
     }
+
+
+def test_role_score_distinguishes_a_device_label_from_a_site_containing_it():
+    from scripts.field_report import dispatch_fields
+
+    cases = [
+        {"id": str(i), "device": "C112", "site": "南门", "expected": "draft"}
+        for i in range(6)
+    ]
+    rows = [
+        {
+            "result": {
+                "draft": {
+                    "description": header + "\n\n报修人原文\n南门的 C112 设备坏了"
+                }
+            }
+        }
+        for header in (
+            "设备 C112 · 地点 南门",
+            "设备 c112 终端 · 地点 南门",
+            "设备 C1120 · 地点 南门",
+            "设备 南门 C112 · 地点 C112",
+            "设备 C112 · 地点 南门 C112",
+        )
+    ]
+    rows.append({"result": {}})
+    assert dispatch_fields(cases, rows) == {
+        "requested": 6,
+        "drafts": 5,
+        "exact": 1,
+        "code_first_and_site": 2,
+        "unmatched_drafts": ["2", "3", "4"],
+    }

@@ -382,3 +382,48 @@ def test_mixed_dispatch_checks_fields_not_original_text_or_ticket_intent():
         "passed_with_precise_header": 1,
         "saved_mismatch_indices": [7],
     }
+
+
+def test_location_review_rejects_label_drift_and_unearned_success():
+    import json
+    from pathlib import Path
+
+    from scripts.recheck_evidence import check_locations
+
+    path = (
+        Path(__file__).resolve().parents[1]
+        / "docs"
+        / "evidence"
+        / "field-locations-before.json"
+    )
+    record = json.loads(path.read_text())
+    check_locations(record)
+    source = record["results"][0]
+    for changed in ({"ok": not source["ok"]}, {"id": "different"}, {"calls": 999}):
+        with pytest.raises(ValueError):
+            check_locations(
+                {**record, "results": [{**source, **changed}, *record["results"][1:]]}
+            )
+    with pytest.raises(ValueError):
+        check_locations({**record, "cases": record["cases"][1:]})
+
+
+def test_final_location_run_must_match_inputs_and_change_only_planner():
+    from scripts.recheck_evidence import check_revision_pair
+
+    sample = {
+        "app": {"guarded.py": "a", "store.py": "a"},
+        "encoder": "B",
+        "strategy": "guarded",
+        "mode": "local-model",
+        "split": "challenge",
+    }
+    new = {**sample, "app": {**sample["app"], "guarded.py": "b"}}
+    check_revision_pair("field-release-challenge", sample, new)
+    for item in (
+        sample,
+        {**new, "encoder": "none"},
+        {**new, "app": {"guarded.py": "b", "store.py": "b"}},
+    ):
+        with pytest.raises(ValueError):
+            check_revision_pair("field-release-challenge", sample, item)
