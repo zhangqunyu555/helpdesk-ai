@@ -50,6 +50,27 @@ def seed(compose, scale):
         "--password-stdin",
         stdin=pw + "\n",
     )
+
+    def rebuild(module):
+        compose(
+            "run",
+            "--rm",
+            "--no-deps",
+            "-T",
+            "migrate",
+            "python",
+            "-m",
+            module,
+            "--rebuild-offline",
+            timeout=900,
+        )
+
+    populate(lambda statement: sql(compose, statement), scale, rebuild)
+    return pw
+
+
+def populate(run, scale, rebuild):
+    """Same generated statements for Compose and the disposable integration database."""
     size, manuals = SIZES[scale]
     steps = range(0, size, 25_000)
     batch = []
@@ -74,8 +95,7 @@ def seed(compose, scale):
         SELECT id,3,'resolved',assignee_id,assignee_id,'调整交换机端口后恢复。',created_at FROM tickets
         WHERE id>='old{lo:08d}' AND id<'old{high:08d}' AND version>=3;
         """)
-    sql(
-        compose,
+    run(
         f"""
         CREATE TABLE fixture_digit(n INT NOT NULL PRIMARY KEY);
         INSERT INTO fixture_digit VALUES (0),(1),(2),(3),(4),(5),(6),(7),(8),(9);
@@ -105,39 +125,15 @@ def seed(compose, scale):
     )
     # This is a bulk import before the first application write. Use the same
     # offline backfill as operators after a data import. Old builds have none.
-    if sql(compose, "SHOW TABLES LIKE 'ticket_counts';"):
-        compose(
-            "run",
-            "--rm",
-            "--no-deps",
-            "-T",
-            "migrate",
-            "python",
-            "-m",
-            "helpdesk.queue_counts",
-            "--rebuild-offline",
-            timeout=600,
-        )
-    if sql(compose, "SHOW TABLES LIKE 'manual_postings';"):
-        compose(
-            "run",
-            "--rm",
-            "--no-deps",
-            "-T",
-            "migrate",
-            "python",
-            "-m",
-            "helpdesk.manual_index",
-            "--rebuild-offline",
-            timeout=900,
-        )
-    counts = sql(
-        compose,
+    if run("SHOW TABLES LIKE 'ticket_counts';"):
+        rebuild("helpdesk.queue_counts")
+    if run("SHOW TABLES LIKE 'manual_postings';"):
+        rebuild("helpdesk.manual_index")
+    counts = run(
         "SELECT (SELECT count(*) FROM tickets),(SELECT count(*) FROM ticket_events),(SELECT count(*) FROM documents WHERE is_current=1);",
     )
     if tuple(map(int, counts.split())) != (size, size * 27 // 10, manuals):
         raise RuntimeError("Unexpected fixture size")
-    return pw
 
 
 def login(base, pw):
@@ -154,13 +150,16 @@ def login(base, pw):
 
 
 def verify_summary(compose, base, tokens):
+    verify_counts(lambda statement: sql(compose, statement), base, tokens)
+
+
+def verify_counts(run, base, tokens):
     """Check against live groupings, independently of all API-side optimizations."""
     with httpx.Client(base_url=base, trust_env=False, timeout=35) as http:
         for name in ("a00", "a01", "r00000", "r00001"):
             team = "t" + str(int(name[1:]) % 2)
             own = "" if name in AGENTS else f" AND requester_id='{name}'"
-            truth = sql(
-                compose,
+            truth = run(
                 f"""SELECT SUM(status='open'),SUM(status='in_progress'),
             SUM(status='resolved'),SUM(status='in_progress' AND COALESCE(assignee_id,'')='{name}')
             FROM tickets WHERE team_id='{team}' {own};""",
@@ -181,9 +180,12 @@ def verify_summary(compose, base, tokens):
 
 
 def audit(compose):
+    return audit_writes(lambda statement: sql(compose, statement))
+
+
+def audit_writes(run):
     """Compare new work only. Include unlinked rows when an individual request failed."""
-    raw = sql(
-        compose,
+    raw = run(
         """
         SELECT COUNT(*),COUNT(DISTINCT t.source_draft_id),
         COALESCE(SUM(t.status='resolved' AND t.version=3),0),

@@ -124,6 +124,16 @@ def verify_run(folder):
                     if r["mode"] == method and label in ("all", r["family"])
                 ]
                 check(group == summarize(data))
+    elif name.startswith("combined-"):
+        from scripts.combined import check_meter, verify_window
+
+        check_meter(summary)
+        check(summary["synthetic"] and summary["mode"] == "local-model")
+        expected = verify_window(read("rows"), summary["seconds"])
+        check(all(summary[k] == v for k, v in expected.items()))
+        sql = summary["sql"]
+        check(sql["tickets"] == sql["sources"] == sql["receipts"] == sql["confirmed"])
+        check(not sql["broken_links"] and summary["pending_drafts"] >= summary["saved"])
     elif name.startswith("cluster-"):
         data = read("rows")
         for stage in ("burst", "paced"):
@@ -156,6 +166,21 @@ def validate_pairs(results):
         matching(results["pair-before"]["manifest"], results["pair-after"]["manifest"])
     for comparison, keys in (
         ("memory", ("setup", "cases")),
+        (
+            "combined",
+            (
+                "processes",
+                "seconds",
+                "rate",
+                "provider_limit",
+                "model",
+                "mode",
+                "synthetic",
+                "harness",
+                "seed_tickets",
+                "seed_manuals",
+            ),
+        ),
         (
             "cluster-local",
             (

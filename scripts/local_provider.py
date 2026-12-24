@@ -99,6 +99,26 @@ class Provider:
         self.active = self.peak = self.accepted = self.limited = self.failed = 0
         self.pause = time.sleep
         self.delay = 0
+        self._usage = {"reported": 0, "unreported": 0, "input": 0, "output": 0}
+
+    def record_usage(self, data):
+        # Count upstream completions independently of client or application success.
+        try:
+            usage = json.loads(data)["usage"]
+            prompt, completion = usage["prompt_tokens"], usage["completion_tokens"]
+        except (KeyError, ValueError, TypeError):
+            prompt = completion = None
+        with self.lock:
+            if all(type(v) is int and v >= 0 for v in (prompt, completion)):
+                self._usage["reported"] += 1
+                self._usage["input"] += prompt
+                self._usage["output"] += completion
+            else:
+                self._usage["unreported"] += 1
+
+    def usage(self):
+        with self.lock:
+            return dict(self._usage)
 
     def snapshot(self):
         with self.lock:
@@ -136,6 +156,7 @@ class Provider:
                 data = reply.read(LIMIT + 1)
                 if reply.status != 200 or len(data) > LIMIT:
                     raise ValueError("Unexpected loopback response")
+                self.record_usage(data)
                 return reply.status, data
             finally:
                 conn.close()

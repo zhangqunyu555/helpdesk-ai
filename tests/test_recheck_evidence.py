@@ -68,3 +68,31 @@ def test_rejects_missing_or_wrong_semantic_rows(tmp_path):
     (run / "rows.json").write_text("[]")
     with pytest.raises(ValueError):
         verify_run(run)
+
+
+def test_combined_pair_must_compare_the_same_workload():
+    from scripts.recheck_evidence import validate_pairs
+
+    a = {
+        "revision": "old",
+        "synthetic": True,
+        "processes": 2,
+        "mode": "local-model",
+        "seconds": 300,
+        "rate": 10,
+        "provider_limit": 2,
+        "model": "test",
+        "harness": "fixed",
+        "seed_tickets": 1000000,
+        "seed_manuals": 10000,
+    }
+    b = {**a, "revision": "new"}
+    validate_pairs({"combined-before": a, "combined-after": b})
+    for key, value in (
+        ("seconds", 60),
+        ("model", "different"),
+        ("seed_manuals", 200),
+        ("harness", "different"),
+    ):
+        with pytest.raises(ValueError):
+            validate_pairs({"combined-before": a, "combined-after": {**b, key: value}})
