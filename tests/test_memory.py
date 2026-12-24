@@ -278,3 +278,68 @@ def test_repair_recall_only_exact_owned_resolved_and_never_sent_to_generation(de
     assert "维修记录" not in ask(client, owner, "设备 A100 三楼无法联网").text
     store.update_ticket(uid, own, "open", 3, "问题再次出现")
     assert recall(owner) == []
+
+
+def test_incompatible_device_stops_before_memory_can_enter_model(desk, monkeypatch):
+    from helpdesk import ai_service
+
+    store, client, sessions = desk
+    uid, owner = sessions["alpha-user"]
+    profile = save(client, owner)
+    option = {"profile_revision": profile["revision"]}
+    assert ask(client, owner, "AP-34 亮红灯，屏幕提示 E721。", memory=option).is_success
+    original = ai_service._fake_reply
+    calls = []
+
+    async def record(*args):
+        calls.append(args)
+        return await original(*args)
+
+    monkeypatch.setattr(ai_service, "_fake_reply", record)
+    outcome = ask(client, owner, "这次是 B592 打印机卡纸。", memory=option)
+    assert (
+        outcome.status_code == 409
+        and outcome.json()["detail"] == "MEMORY_DEVICE_CONFLICT"
+    )
+    assert calls == []
+    assert len(store.page_drafts(uid)["items"]) == 1
+
+
+def test_pending_revisions_expire_from_first_blocker_and_never_store_provider_text(
+    desk, monkeypatch
+):
+    from helpdesk import ai_service, memory
+
+    store, client, sessions = desk
+    _, owner = sessions["alpha-user"]
+
+    async def question(*_):
+        return ai_service.DraftReply(
+            answer="不应保存", blocking_issues=["只属于本次模型输出"]
+        )
+
+    monkeypatch.setattr(ai_service, "_fake_reply", question)
+    monkeypatch.setattr(memory, "now", lambda: 1000)
+    ask(client, owner, "没有声音", memory={"keep_revision": "empty"})
+    pending = read(client, owner)["context"]
+    monkeypatch.setattr(memory, "now", lambda: 2000)
+    for step in range(4):
+        reply = ask(
+            client,
+            owner,
+            f"补充第 {step} 次",
+            memory={"resume_revision": pending["revision"]},
+        )
+        assert reply.status_code == 200
+        pending = read(client, owner)["context"]
+        assert pending["expires_at"] == 2800 and len(pending["value"]) == 2 + step
+        assert "模型输出" not in str(pending)
+    assert (
+        ask(
+            client, owner, "新观察", memory={"resume_revision": pending["revision"]}
+        ).status_code
+        == 422
+    )
+    monkeypatch.setattr(memory, "now", lambda: 2800)
+    assert read(client, owner)["context"]["value"] is None
+    assert store.memory.purge(10) == 1

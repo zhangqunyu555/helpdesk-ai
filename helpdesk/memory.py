@@ -218,6 +218,17 @@ class MemoryStore:
         parts = [*(pending["value"] if choice.resume_revision else []), message]
         message = "\n补充：".join(parts)
         if profile:
+            # Do not silently mix a saved model with a different model in the incident.
+            codes = re.findall(
+                r"(?<![A-Z0-9-])[A-Z]{1,8}-?[0-9]{2,7}(?:-?[A-Z0-9]+)?(?![A-Z0-9-])",
+                message.upper(),
+            )
+            if any(
+                code not in {profile["device"], profile["area"]}
+                and not re.fullmatch(r"(?:E|ERR)[0-9]+", code)
+                for code in codes
+            ):
+                raise DomainError(409, "MEMORY_DEVICE_CONFLICT")
             details = "本次选用设备 " + profile["device"]
             if profile["area"]:
                 details += "，位置 " + profile["area"]

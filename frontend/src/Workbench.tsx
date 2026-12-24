@@ -140,7 +140,7 @@ export function Workbench({
       if (
         draft &&
         error instanceof ApiError &&
-        error.code !== "MEMORY_CHANGED" &&
+        !error.code.startsWith("MEMORY_") &&
         error.status === 409
       ) {
         setConflict(await latest(draft.id));
