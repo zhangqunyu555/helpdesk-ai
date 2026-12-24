@@ -90,7 +90,17 @@ def test_combined_pair_must_compare_the_same_workload():
     b = {**a, "revision": "new"}
     validate_pairs({"combined-before": a, "combined-after": b})
     fixed = {**b, "revision": "fixed"}
-    validate_pairs({"combined-before": a, "combined-after": b, "combined-fixed": fixed})
+    valid = {"combined-before": a, "combined-after": b, "combined-fixed": fixed}
+    validate_pairs(valid)
+    final = {**b, "revision": "final"}
+    validate_pairs({**valid, "combined-final": final})
+    for bad in (a, fixed, {**final, "rate": 20}, {**final, "harness": "changed"}):
+        with pytest.raises(ValueError):
+            validate_pairs({**valid, "combined-final": bad})
+    with pytest.raises(ValueError):
+        validate_pairs(
+            {"combined-before": a, "combined-after": b, "combined-final": final}
+        )
     with pytest.raises(ValueError):
         validate_pairs({"combined-fixed": fixed})
     with pytest.raises(ValueError):

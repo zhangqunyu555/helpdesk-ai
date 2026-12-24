@@ -459,14 +459,17 @@ def validate_pairs(results):
         ),
     ):
         a, b = comparison + "-before", comparison + "-after"
-        if comparison == "combined" and "combined-fixed" in results:
-            check(a in results and b in results)
-            fixed = results["combined-fixed"]
-            check(
-                fixed["revision"]
-                not in {results[a]["revision"], results[b]["revision"]}
-            )
-            check(all(fixed[k] == results[b][k] for k in keys))
+        if comparison == "combined":
+            history = [a, b]
+            for name in ("combined-fixed", "combined-final"):
+                if name in results:
+                    check(all(k in results for k in history))
+                    check(
+                        results[name]["revision"]
+                        not in {results[k]["revision"] for k in history}
+                    )
+                    check(all(results[name][k] == results[b][k] for k in keys))
+                history.append(name)
         if a in results or b in results:
             check(a in results and b in results)
             check(all(results[a][k] == results[b][k] for k in keys))
