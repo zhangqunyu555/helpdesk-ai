@@ -72,11 +72,12 @@ def _action_required(message):
     )
 
 
+MANUAL_SOURCE = r"(?:文件|手册|资料|指南|知识库|文档|说明书|原文|原句|依据)"
 DECLINED_READ = re.compile(
     r"(?:不要|别|不用|无需|不需要|不必|禁止|不许|先不|不)"
     r"(?:再|替我|帮我|给我|去|主动|继续|自动){0,3}"
-    r"(?:检索|搜索|查阅|查询|阅读|查看|引用|翻阅|查找|调用|查|搜|翻|读|看|提供)?"
-    r"(?:任何|一下|相关|这份|那份|维修|设备|内部){0,2}(?:文件|手册|资料|指南|知识库|文档|原文|依据)"
+    r"(?:检索|搜索|查阅|查询|阅读|查看|引用|翻阅|查找|调用|查|搜|翻|读|看|提供|找)?"
+    r"(?:任何|一下|相关|这份|那份|维修|设备|内部){0,2}" + MANUAL_SOURCE
 )
 
 
@@ -109,6 +110,19 @@ def _only_read(message):
             message,
         )
     return False
+
+
+def _reference_question(message):
+    # An independent handbook question doesn't require the fields needed to
+    # create a repair draft. A mention alone is not a request for a search.
+    if re.search("报个?修|检修|起草|草稿|工单|开单|建单|填单|拟单|登记|记下", message):
+        return False
+    return bool(
+        re.search(MANUAL_SOURCE, message)
+        and re.search(
+            r"[?？]|什么|哪里|哪些|怎么|请查|查找|检索|查阅|找|引用|贴|提供原", message
+        )
+    )
 
 
 def _literal(span, material):
@@ -396,6 +410,12 @@ async def reply(
     latest = turns[-1]
     ids = list(dict.fromkeys(TICKET_ID.findall(latest.lower())))
     manual = _manual_policy(turns)
+    standalone = (
+        not existing
+        and len(turns) == 1
+        and manual is not False
+        and _reference_question(latest)
+    )
     read_only_request = _only_read(latest)
     if re.search(
         r"(?:取消|撤销|撤回|终止|停止)(?:本次|这次|这条)?(?:操作|请求|报修|起草|生成|查询|检索|查看)|"
@@ -404,7 +424,7 @@ async def reply(
         latest,
     ) or (
         read_only_request
-        and (not _action_required(latest) or manual is False)
+        and (manual is False or not (_action_required(latest) or standalone))
         and not ("工单" in latest and ids)
     ):
         return _withdrawn(trace)
@@ -450,7 +470,9 @@ async def reply(
         and re.search("报修|检修|维修单|起草|草稿", latest)
         and any(re.search(pattern, latest) for pattern in UNKNOWN.values())
     )
-    read_only = read_only_request or (plan.action == "manual" and not report_only)
+    read_only = (
+        standalone or read_only_request or (plan.action == "manual" and not report_only)
+    )
     if not read_only:
         plan = _align_device(plan, message, existing)
     issues = [] if read_only else _blockers(plan, message, existing, turns)

@@ -471,3 +471,43 @@ def test_explicit_draft_permission_is_separate_from_submission(
     assert result["metrics"]["tool_calls"] == 0
     with desk[0].engine.connect() as db:
         assert db.scalar(select(func.count()).select_from(tickets)) == 0
+
+
+@pytest.mark.parametrize(
+    "request_text",
+    [
+        "在哪里能查到 E222 的处理手册？",
+        "贴一下 E222 的原文。",
+        "操作指南对 E222 有什么要求？",
+        "麻烦从文档里找一下 E222 的处理方法。",
+    ],
+)
+def test_standalone_reference_question_cannot_require_an_incident_site(
+    desk, request_text
+):
+    model = Script({**PLAN, "action": "clarify", "site": "", "missing": ["site"]})
+    reply = ask(desk, model, request_text)
+    assert not reply["blocking_issues"] and not reply["draft"]
+    assert reply["citations"] and reply["metrics"]["tool_calls"] == 1
+
+
+@pytest.mark.parametrize(
+    "request_text",
+    [
+        "X33 报 E222，帮我报修并查手册，地点未定。",
+        "X33 报 E222。帮我登记，引用原文，地点还没确定。",
+        "X33 报 E222。我准备写一份工单，文档有什么要求？地点不清楚。",
+        "X33 报 E222，设备旁有本手册，地点未定。",
+        "X33 报 E222。别替我找手册，位置未知。",
+        "X33 报 E222。别看文档，指南的原文现在不需要。",
+        "X33 报 E222。别找原句，我会处理。",
+        "X33 报 E222。不用查说明书，别找了。",
+    ],
+)
+def test_a_missing_fact_mixed_request_or_a_declined_read_still_blocks_lookup(
+    desk, request_text
+):
+    model = Script({**PLAN, "action": "clarify", "site": "", "missing": ["site"]})
+    reply = ask(desk, model, request_text)
+    assert reply["blocking_issues"] and not reply["draft"]
+    assert not reply["sources"] and not reply["metrics"]["tool_calls"]
