@@ -17,6 +17,10 @@ COPY helpdesk/ ./helpdesk/
 COPY migrations/ ./migrations/
 COPY main.py alembic.ini ./
 COPY --from=web /web/dist ./frontend/dist
+# Build contexts can come from a checkout with umask 077. Keep code owned by
+# root, but let the runtime group read it and traverse its directories.
+RUN chgrp -R desk helpdesk migrations main.py alembic.ini frontend \
+    && chmod -R g=rX,o= helpdesk migrations main.py alembic.ini frontend
 USER 10001:10001
 EXPOSE 8000
 CMD ["uvicorn","main:app","--host","0.0.0.0","--port","8000","--no-proxy-headers","--no-access-log","--timeout-graceful-shutdown","25"]
