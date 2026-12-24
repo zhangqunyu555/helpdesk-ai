@@ -35,6 +35,7 @@ from sqlalchemy import (
 from sqlalchemy import (
     text as sql_text,
 )
+from sqlalchemy.dialects.mysql import MEDIUMTEXT
 from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
@@ -137,7 +138,7 @@ documents = Table(
     Column("id", String(64), primary_key=True),
     Column("version", Integer, primary_key=True),
     Column("title", String(200), nullable=False),
-    Column("text", Text, nullable=False),
+    Column("text", Text().with_variant(MEDIUMTEXT(), "mysql"), nullable=False),
     Column("team_id", String(32)),
     Column("is_current", Boolean, nullable=False),
 )
@@ -184,7 +185,7 @@ jobs = Table(
     Column("doc_id", String(64), ForeignKey("document_heads.id"), nullable=False),
     Column("doc_version", Integer, nullable=False),
     Column("title", String(200), nullable=False),
-    Column("text", Text, nullable=False),
+    Column("text", Text().with_variant(MEDIUMTEXT(), "mysql"), nullable=False),
     Column("status", String(20), nullable=False),
     Column("attempts", Integer, nullable=False, default=0),
     Column("error_code", String(64)),
@@ -203,7 +204,21 @@ outbox = Table(
 Index("ix_outbox_pending", outbox.c.published_at, outbox.c.available_at)
 
 
-SCHEMA_REVISION = "005_sessions"
+draft_evidence = Table(
+    "draft_evidence",
+    metadata,
+    Column("draft_id", String(32), ForeignKey("drafts.id"), primary_key=True),
+    Column("draft_version", Integer, primary_key=True),
+    Column("position", Integer, primary_key=True),
+    Column("source_type", String(16), nullable=False),
+    Column("source_id", String(64), nullable=False),
+    Column("version", Integer, nullable=False),
+    Column("start_offset", Integer, nullable=False),
+    Column("quote_length", Integer, nullable=False),
+    Column("quote_digest", String(64), nullable=False),
+)
+
+SCHEMA_REVISION = "006_draft_evidence"
 
 
 @lru_cache(maxsize=1)
@@ -684,7 +699,97 @@ class Store:
             self._record(session, user, current, kind, note)
             return current
 
-    def create_draft(self, uid, title, description, *, expected_scope=None):
+    def _source(self, session, user, item, lock):
+        """Read a current, authorized version. Shared locks cover the short write only."""
+        if item["source_type"] == "document":
+            statement = select(documents.c.title, documents.c.text).where(
+                documents.c.id == item["source_id"],
+                documents.c.version == item["version"],
+                documents.c.is_current.is_(True),
+                or_(
+                    documents.c.team_id.is_(None),
+                    documents.c.team_id == user["team_id"],
+                ),
+            )
+        elif item["source_type"] == "ticket":
+            statement = select(tickets.c.title, tickets.c.description).where(
+                tickets.c.id == item["source_id"],
+                tickets.c.version == item["version"],
+                self._ticket_filter(user),
+            )
+        else:
+            return None
+        if lock:
+            statement = statement.with_for_update(read=True)
+        return session.execute(statement).first()
+
+    def _save_evidence(self, session, user, draft, citations):
+        for position, ref in enumerate(citations):
+            row = self._source(session, user, ref, lock=True)
+            quote = ref["quote"]
+            if not row or not quote or quote not in row[1]:
+                raise DomainError(409, "AI_SOURCE_CHANGED")
+            session.execute(
+                insert(draft_evidence).values(
+                    draft_id=draft["id"],
+                    draft_version=draft["version"],
+                    position=position,
+                    source_type=ref["source_type"],
+                    source_id=ref["source_id"],
+                    version=ref["version"],
+                    start_offset=row[1].index(quote),
+                    quote_length=len(quote),
+                    quote_digest=hashlib.sha256(quote.encode()).hexdigest(),
+                )
+            )
+
+    def _evidence(self, session, user, draft, *, require_current=False):
+        refs = (
+            session.execute(
+                select(draft_evidence)
+                .where(
+                    draft_evidence.c.draft_id == draft["id"],
+                    draft_evidence.c.draft_version == draft["version"],
+                )
+                .order_by(draft_evidence.c.position)
+            )
+            .mappings()
+            .all()
+        )
+        items = []
+        for ref in refs:
+            source = self._source(session, user, ref, lock=require_current)
+            start = ref["start_offset"]
+            quote = source[1][start : start + ref["quote_length"]] if source else ""
+            if (
+                not quote
+                or hashlib.sha256(quote.encode()).hexdigest() != ref["quote_digest"]
+            ):
+                if require_current:
+                    raise DomainError(409, "AI_SOURCE_CHANGED")
+                # Don't reveal identifiers, titles or quotes after access changes.
+                items.append({"current": False})
+            else:
+                items.append(
+                    {
+                        "current": True,
+                        "source_type": ref["source_type"],
+                        "source_id": ref["source_id"],
+                        "version": ref["version"],
+                        "title": source[0],
+                        "quote": quote,
+                    }
+                )
+        return {"version": draft["version"], "items": items}
+
+    def draft_evidence(self, uid, did):
+        with Session(self.engine) as session:
+            user = self._user(session, uid)
+            return self._evidence(session, user, self._draft(session, user, did))
+
+    def create_draft(
+        self, uid, title, description, *, expected_scope=None, citations=()
+    ):
         title, description = self._content(title, description)
         with self._write() as session:
             user = self._user(session, uid, expected_scope=expected_scope)
@@ -701,6 +806,7 @@ class Store:
                 "updated_at": datetime.now(UTC).isoformat(timespec="microseconds"),
             }
             session.execute(insert(drafts).values(**draft))
+            self._save_evidence(session, user, draft, citations)
             return draft
 
     def get_draft(self, uid, did):
@@ -708,7 +814,15 @@ class Store:
             return self._draft(session, self._user(session, uid), did)
 
     def update_draft(
-        self, uid, did, title, description, expected_version, *, expected_scope=None
+        self,
+        uid,
+        did,
+        title,
+        description,
+        expected_version,
+        *,
+        expected_scope=None,
+        citations=(),
     ):
         title, description = self._content(title, description)
         self._version(expected_version)
@@ -735,7 +849,9 @@ class Store:
             )
             if changed.rowcount != 1:
                 raise DomainError(409, "VERSION_CONFLICT")
-            return self._draft(session, user, did)
+            updated = self._draft(session, user, did)
+            self._save_evidence(session, user, updated, citations)
+            return updated
 
     def confirm_draft(self, uid, did, expected_version, key):
         self._version(expected_version)
@@ -762,6 +878,7 @@ class Store:
                 else:
                     if draft["version"] != expected_version:
                         raise DomainError(409, "VERSION_CONFLICT")
+                    self._evidence(session, user, draft, require_current=True)
                     ticket = self._new_ticket(
                         user, draft["title"], draft["description"], did
                     )

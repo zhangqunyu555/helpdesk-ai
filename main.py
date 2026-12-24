@@ -319,6 +319,10 @@ def create_app(
     def get_draft(draft_id: str, user: User):
         return store.get_draft(user["id"], draft_id)
 
+    @application.get("/drafts/{draft_id}/evidence")
+    def evidence(draft_id: str, user: User):
+        return store.draft_evidence(user["id"], draft_id)
+
     @application.patch("/drafts/{draft_id}")
     def update_draft(draft_id: str, body: DraftEdit, user: User):
         return store.update_draft(

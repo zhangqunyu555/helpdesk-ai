@@ -78,3 +78,51 @@ def test_migration_and_parallel_ticket_claims():
     finally:
         store.engine.dispose()
         observer.dispose()
+
+
+def test_utf8mb4_maximum_document_and_replacement_before_confirm():
+    from helpdesk.jobs import drain_local
+
+    db = database()
+    cfg = Config(str(Path(__file__).resolve().parents[2] / "alembic.ini"))
+    observer = create_engine(db)
+    with observer.begin() as c:
+        cfg.attributes["connection"] = c
+        command.upgrade(cfg, "head")
+    store = Store(db)
+    store.seed_demo("local-test-password")
+    try:
+        with observer.connect() as c:
+            ids = dict(c.execute(text("SELECT username,id FROM users")).all())
+        reporter = ids["alpha-user"]
+        staff = ids["alpha-agent"]
+        body = "故障记录" + "🧰" * 49996
+        job = store.submit_document(staff, "长文档", body)
+        drain_local(store)
+        assert store.get_job(staff, job["id"])["status"] == "completed"
+        doc = next(
+            d for d in store.list_documents(reporter) if d["id"] == job["doc_id"]
+        )
+        assert doc["text"] == body
+        citation = {
+            "source_type": "document",
+            "source_id": doc["id"],
+            "version": doc["version"],
+            "quote": "故障记录",
+        }
+        draft = store.create_draft(reporter, "工位", "A100", citations=[citation])
+        store.submit_document(staff, "长文档", "说明已更新", doc["id"])
+        drain_local(store)
+        with pytest.raises(DomainError, match="AI_SOURCE_CHANGED"):
+            store.confirm_draft(reporter, draft["id"], 1, uuid4().hex)
+        with observer.connect() as c:
+            assert (
+                c.scalar(
+                    text("SELECT COUNT(*) FROM tickets WHERE source_draft_id=:d"),
+                    {"d": draft["id"]},
+                )
+                == 0
+            )
+    finally:
+        store.engine.dispose()
+        observer.dispose()

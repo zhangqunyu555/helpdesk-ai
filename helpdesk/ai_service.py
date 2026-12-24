@@ -760,6 +760,7 @@ async def generate_draft(
             draft = await asyncio.to_thread(
                 store.create_draft, user_id, reply.draft.title, reply.draft.description,
                 expected_scope=scope,
+                citations=[item.model_dump() for item in reply.citations],
             )
         else:
             draft = await asyncio.to_thread(
@@ -770,6 +771,7 @@ async def generate_draft(
                 reply.draft.description,
                 expected_version,
                 expected_scope=scope,
+                citations=[item.model_dump() for item in reply.citations],
             )
         if save:
             trace.append(
