@@ -151,3 +151,84 @@ def test_failed_save_leaves_no_receipt_and_missing_keys_keep_old_behavior(
         for _ in range(2)
     }
     assert len(ids) == 2
+
+
+MANUAL = {"title": "会议室 A100", "description": "入口设备未连接到网络。"}
+
+
+def test_manual_save_replay_is_scoped_and_does_not_undo_edits(two_clients):
+    store, left, right, owner, peer = two_clients
+    headers = owner | KEY
+    first = left.post("/drafts", headers=headers, json=MANUAL)
+    assert first.status_code == 201
+    did = first.json()["id"]
+    replay = right.post("/drafts", headers=headers, json=MANUAL)
+    assert replay.status_code == 200 and replay.json() == first.json()
+    receipt = "/api/drafts/receipt"
+    assert right.get(receipt, headers=peer | KEY).status_code == 404
+    assert right.get(receipt, headers=KEY).status_code == 401
+    assert right.get(receipt, headers=owner).status_code == 422
+    updated = right.patch(
+        f"/drafts/{did}",
+        headers=owner,
+        json={**MANUAL, "expected_version": 1, "title": "更正后的设备描述"},
+    )
+    assert updated.status_code == 200 and updated.json()["version"] == 2
+    saved = left.get(receipt, headers=headers)
+    assert saved.headers["cache-control"] == "no-store"
+    assert saved.json() == {"draft": updated.json(), "saved_version": 1}
+    assert left.post("/drafts", headers=headers, json=MANUAL).json() == updated.json()
+    for path, body in (
+        ("/drafts", {**MANUAL, "description": "内容改变了"}),
+        ("/ai/draft", BODY),
+    ):
+        conflict = right.post(path, headers=headers, json=body)
+        assert conflict.status_code == 409
+        assert conflict.json()["detail"] == "IDEMPOTENCY_KEY_REUSED"
+    received = right.post("/drafts", headers=peer | KEY, json=MANUAL)
+    assert received.status_code == 201 and received.json()["id"] != did
+    assert left.get(receipt, headers=headers).json() == saved.json()
+    with store.engine.connect() as db:
+        assert db.scalar(select(func.count()).select_from(drafts)) == 2
+        assert db.scalar(select(func.count()).select_from(tickets)) == 0
+
+
+def test_two_manual_saves_cannot_duplicate_a_key_and_keys_are_optional(two_clients):
+    store, left, right, owner, _ = two_clients
+
+    def save(client):
+        return client.post("/drafts", headers=owner | KEY, json=MANUAL)
+
+    with ThreadPoolExecutor(2) as pool:
+        responses = list(pool.map(save, (left, right)))
+    assert sorted(resp.status_code for resp in responses) == [200, 201]
+    assert len({resp.json()["id"] for resp in responses}) == 1
+    changed = owner | {"Idempotency-Key": "Generation-1"}
+    assert left.post("/drafts", headers=changed, json=MANUAL).status_code == 201
+    for _ in range(2):
+        assert left.post("/drafts", headers=owner, json=MANUAL).status_code == 201
+    with store.engine.connect() as db:
+        assert db.scalar(select(func.count()).select_from(drafts)) == 4
+
+
+def test_failed_manual_write_rolls_back_the_key_and_the_draft(two_clients, monkeypatch):
+    store, left, right, owner, _ = two_clients
+    headers = owner | KEY
+    record = store._record_generation
+
+    from helpdesk.errors import DomainError
+
+    def abort(*args):
+        record(*args)
+        if args[2]:
+            raise DomainError(409, "SIMULATED_ROLLBACK")
+
+    monkeypatch.setattr(store, "_record_generation", abort)
+    stopped = left.post("/drafts", headers=headers, json=MANUAL)
+    assert (
+        stopped.status_code == 409 and stopped.json()["detail"] == "SIMULATED_ROLLBACK"
+    )
+    assert right.get("/api/drafts/receipt", headers=headers).status_code == 404
+    with store.engine.connect() as db:
+        assert db.scalar(select(func.count()).select_from(drafts)) == 0
+    assert right.post("/drafts", headers=headers, json=MANUAL).status_code == 201

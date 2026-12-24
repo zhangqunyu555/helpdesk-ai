@@ -228,9 +228,56 @@ run(async (browser, url) => {
   assert(
     attempts[1] && attempts[1] !== attempts[0] && attempts[1] === attempts[2],
   );
+  // Manual creation has no model to retry. Lose one request before delivery
+  // and a different response after commit, then look up the saved object.
+  p.once("dialog", (dialog) => void dialog.accept());
+  await button(p, "新建草稿").click();
+  const manualKeys = [];
+  const manualTitle = "展厅的投影仪";
+  const manualBody = "无法切换到讲台的视频输入。";
+  await p.getByLabel("工单标题").fill(manualTitle);
+  await p.getByLabel("故障详情").fill(manualBody);
+  await p.route("**/drafts", async (route) => {
+    if (route.request().method() !== "POST") return route.continue();
+    manualKeys.push(route.request().headers()["idempotency-key"]);
+    if (manualKeys.length === 2) {
+      const r = await route.fetch();
+      assert.equal(r.status(), 201);
+      assert.equal((await r.json()).title, manualTitle);
+    }
+    await route.abort("failed");
+  });
+  await button(p, "保存草稿").click();
+  await button(p, "找回起草结果").click();
+  await waitText(p, "暂未查到保存回执");
+  assert.equal(await p.getByLabel("故障详情").inputValue(), manualBody);
+  await button(p, "返回编辑").click();
+  await button(p, "保存草稿").click();
+  await waitText(p, "起草结果待核对");
+  assert(manualKeys[0] && manualKeys[0] === manualKeys[1]);
+  const saved = await p.evaluate(() => JSON.stringify(sessionStorage));
+  assert(saved.includes(manualKeys[0]));
+  assert(!saved.includes(manualBody) && !saved.includes(manualTitle));
+  p.once("dialog", (dialog) => void dialog.accept());
+  await p.reload();
+  await login(p);
+  const lookup = p.waitForResponse(
+    (r) =>
+      r.url().endsWith("/api/drafts/receipt") && r.request().method() === "GET",
+  );
+  await button(p, "找回起草结果").click();
+  const found = await lookup;
+  assert.equal(found.status(), 200);
+  assert.equal(found.request().headers()["idempotency-key"], manualKeys[1]);
+  await waitText(p, "已找回草稿");
+  assert.equal(await p.getByLabel("工单标题").inputValue(), manualTitle);
+  assert.equal(await p.getByLabel("故障详情").inputValue(), manualBody);
+  assert(await button(p, "确认创建工单").isEnabled());
+  assert.equal(manualKeys.length, 2);
+  assert.equal(attempts.length, 3);
   assert.deepEqual(errors, []);
   console.log(
-    "PASS manual-only search (no AI call or draft), owner history, edit collision, loss after 201, reload, scoped retry 200, mobile, fake AI, read-only draft recovery across reload, preflight loss",
+    "PASS manual-only search (no AI call or draft), owner history, edit collision, loss after 201, reload, scoped retry 200, mobile, fake AI, read-only draft recovery across reload, preflight loss, manual draft replay and receipt",
   );
 }).catch((e) => {
   console.error(e);

@@ -364,9 +364,41 @@ def create_app(
             user["id"], ticket_id, body.status, body.expected_version, body.note
         )
 
+    draft_key = Header(
+        alias="Idempotency-Key", pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+    )
+
     @application.post("/drafts", status_code=201)
-    def create_draft(body: Content, user: User):
-        return store.create_draft(user["id"], body.title, body.description)
+    def create_draft(
+        body: Content,
+        user: User,
+        request: Request,
+        response: Response,
+        key: Annotated[str | None, draft_key] = None,
+    ):
+        if key is None:
+            return store.create_draft(user["id"], body.title, body.description)
+        # Manual and generated drafts share the per-owner receipt space. A
+        # different operation or payload must never replay the same request ID.
+        operation = store.draft_operation(key, {"manual": body.model_dump()})
+        version = request.state.session_version
+        try:
+            return store.create_draft(
+                user["id"],
+                body.title,
+                body.description,
+                operation=operation,
+                expected_scope=(user["team_id"], user["role"]),
+                session_version=version,
+            )
+        except DomainError as error:
+            if error.code != "GENERATION_ALREADY_SAVED":
+                raise
+            found = store.generation_receipt(user, version, *operation)
+            if not found:
+                raise
+            response.status_code = 200
+            return found["draft"]
 
     @application.get("/drafts/{draft_id}")
     def get_draft(draft_id: str, user: User):
@@ -528,13 +560,10 @@ def create_app(
     def my_repairs(body: Device, user: User, request: Request):
         return store.memory.repairs(user, request.state.session_version, body.device)
 
-    generation_key = Header(
-        alias="Idempotency-Key", pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
-    )
-
     @application.get("/api/ai/receipt")
+    @application.get("/api/drafts/receipt")
     def draft_receipt(
-        user: User, request: Request, key: Annotated[str, generation_key]
+        user: User, request: Request, key: Annotated[str, draft_key]
     ):
         previous = store.generation_receipt(user, request.state.session_version, key)
         if previous is None:
@@ -546,7 +575,7 @@ def create_app(
         body: AIInput,
         user: User,
         request: Request,
-        key: Annotated[str | None, generation_key] = None,
+        key: Annotated[str | None, draft_key] = None,
     ):
         if settings.ai_mode == "off":
             raise HTTPException(503, "AI_DISABLED")

@@ -18,7 +18,7 @@ import {
 } from "./api";
 import {
   attemptStore,
-  generationStore,
+  draftSaveStore,
   DraftBrowser,
   ConflictPanel,
   type Attempt,
@@ -65,11 +65,15 @@ export function Workbench({
   const [browser, setBrowser] = useState(false);
   const [conflict, setConflict] = useState<Draft | null>(null);
   const [generating, setGenerating] = useState(false);
-  const generation = generationStore(session.user);
+  const saveReceipt = draftSaveStore(session.user);
   const [toCheck, setToCheck] = useState<string | null>(() =>
-    generation.read(),
+    saveReceipt.read(),
   );
-  const generationAttempt = useRef<{ body: string; key: string } | null>(null);
+  const saveAttempt = useRef<{
+    path: string;
+    body: string;
+    key: string;
+  } | null>(null);
   const confirmAttempt = useRef<Attempt | null>(pending);
   const dirty = draft
     ? title !== draft.title || description !== draft.description
@@ -124,7 +128,7 @@ export function Workbench({
     confirmAttempt.current = value;
   }
   function adopt(value: Draft) {
-    generationAttempt.current = null;
+    saveAttempt.current = null;
     choose({});
     setDraft(value);
     setTitle(value.title);
@@ -186,20 +190,20 @@ export function Workbench({
     });
     setResult(value);
   }
-  function rememberGeneration(key: string | null) {
-    setDurable(generation.write(key));
+  function rememberSave(key: string | null) {
+    setDurable(saveReceipt.write(key));
     setToCheck(key);
   }
-  async function recoverGeneration() {
+  async function recoverSave() {
     if (!toCheck) return;
     try {
       const stored = await api<{ draft: Draft; saved_version: number }>(
-        "/api/ai/receipt",
+        "/api/drafts/receipt",
         token,
         { headers: { "Idempotency-Key": toCheck } },
       );
       adopt(stored.draft);
-      rememberGeneration(null);
+      rememberSave(null);
       refreshMemory((i) => i + 1);
       setNotice(
         "已找回草稿。起草时为版本 " +
@@ -211,10 +215,43 @@ export function Workbench({
     } catch (e) {
       if (e instanceof ApiError && e.code === "DRAFT_RECEIPT_NOT_FOUND") {
         setNotice(
-          "暂未查到保存回执。可能还在生成，也可能只返回了追问。稍后再查，或返回编辑并核对我的草稿与记忆。",
+          "暂未查到保存回执。请求可能仍在处理，助手追问也不会保存草稿。稍后再查，或返回编辑并核对我的草稿与记忆。",
         );
         refreshMemory((i) => i + 1);
         return;
+      }
+      throw e;
+    }
+  }
+  async function postDraft<T>(
+    path: "/ai/draft" | "/drafts",
+    body: string,
+  ): Promise<T> {
+    const previous = saveAttempt.current;
+    const key =
+      previous?.path === path && previous.body === body
+        ? previous.key
+        : crypto.randomUUID();
+    saveAttempt.current = { path, body, key };
+    rememberSave(key);
+    try {
+      const saved = await api<T>(path, token, {
+        method: "POST",
+        headers: { "Idempotency-Key": key },
+        body,
+      });
+      saveAttempt.current = null;
+      rememberSave(null);
+      return saved;
+    } catch (e) {
+      if (
+        e instanceof ApiError &&
+        e.status < 500 &&
+        e.status !== 408 &&
+        e.code !== "GENERATION_IN_PROGRESS"
+      ) {
+        rememberSave(null);
+        saveAttempt.current = null;
       }
       throw e;
     }
@@ -228,19 +265,9 @@ export function Workbench({
         ? { draft_id: draft.id, expected_version: draft.version }
         : {}),
     });
-    const previous = generationAttempt.current;
-    const key = previous?.body === body ? previous.key : crypto.randomUUID();
-    generationAttempt.current = { body, key };
-    rememberGeneration(key);
     setGenerating(true);
     try {
-      const value = await api<AIResult>("/ai/draft", token, {
-        method: "POST",
-        headers: { "Idempotency-Key": key },
-        body,
-      });
-      generationAttempt.current = null;
-      rememberGeneration(null);
+      const value = await postDraft<AIResult>("/ai/draft", body);
       if (value.draft) adopt(value.draft);
       if (value.saved_version) refreshMemory((i) => i + 1);
       if (value.memory) {
@@ -252,35 +279,30 @@ export function Workbench({
         }
       }
       setResult(value);
-    } catch (e) {
-      if (
-        e instanceof ApiError &&
-        e.status < 500 &&
-        e.code !== "GENERATION_IN_PROGRESS"
-      ) {
-        rememberGeneration(null);
-        generationAttempt.current = null;
-      }
-      throw e;
     } finally {
       setGenerating(false);
     }
   }
   async function save() {
-    const saved = await api<Draft>(
-      draft ? "/drafts/" + draft.id : "/drafts",
-      token,
-      {
-        method: draft ? "PATCH" : "POST",
-        body: jsonBody({
-          title,
-          description,
-          ...(draft ? { expected_version: draft.version } : {}),
-        }),
-      },
-    );
+    const body = jsonBody({
+      title,
+      description,
+      ...(draft ? { expected_version: draft.version } : {}),
+    });
+    const saved = draft
+      ? await api<Draft>("/drafts/" + draft.id, token, {
+          method: "PATCH",
+          body,
+        })
+      : await postDraft<Draft>("/drafts", body);
     adopt(saved);
-    setNotice("草稿已保存，请核对后确认创建。");
+    if (saved.ticket_id) {
+      setNotice("这份草稿已经提交，工单号 " + saved.ticket_id + "。");
+    } else if (!draft && saved.version !== 1) {
+      setNotice("这份草稿已更新，已载入最新版本，请重新核对。");
+    } else {
+      setNotice("草稿已保存，请核对后确认创建。");
+    }
   }
   async function recover() {
     if (!pending) return;
@@ -379,7 +401,7 @@ export function Workbench({
       )
     )
       return;
-    generationAttempt.current = null;
+    saveAttempt.current = null;
     setDraft(null);
     choose({});
     setTitle("");
@@ -435,14 +457,14 @@ export function Workbench({
           <div className="button-row">
             <button
               className="secondary"
-              onClick={() => void task.run(recoverGeneration)}
+              onClick={() => void task.run(recoverSave)}
             >
               找回起草结果
             </button>
             <button
               className="link-button"
               onClick={() => {
-                rememberGeneration(null);
+                rememberSave(null);
                 setNotice("已返回编辑。请先查看我的草稿，避免重复起草。");
               }}
             >

@@ -4,7 +4,8 @@ import type { Draft, Session } from "./api";
 
 // Keep only an opaque operation ID. The original prompt, credentials and
 // generated text never need to survive a reload to look up a committed draft.
-export function generationStore(user: Session["user"]) {
+export function draftSaveStore(user: Session["user"]) {
+  // Keep earlier saved model requests recoverable after an upgrade.
   const name = "desk.generation.v1:" + user.team_id + ":" + user.id;
   return {
     read(): string | null {
