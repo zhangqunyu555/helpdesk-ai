@@ -21,7 +21,7 @@ from init_env import ROOT, generate, write
 
 
 @contextmanager
-def stack():
+def stack(root=ROOT, replicas=1):
     # Keep caller credentials, provider settings and the user's .env out of this drill.
     project = "deskcheck" + secrets.token_hex(6)
     env = {
@@ -42,13 +42,13 @@ def stack():
                     "-p",
                     project,
                     "-f",
-                    str(ROOT / "compose.yaml"),
+                    str(root / "compose.yaml"),
                     "--env-file",
                     str(secret_file),
                     *args,
                 ],
                 env=env,
-                cwd=ROOT,
+                cwd=root,
                 input=stdin,
                 stdout=subprocess.PIPE if quiet else None,
                 text=True,
@@ -68,6 +68,8 @@ def stack():
                 "--no-build",
                 "--pull",
                 "missing",
+                "--scale",
+                f"api={replicas}",
                 "--wait",
                 "--wait-timeout",
                 "155",
@@ -101,8 +103,8 @@ def eventually(probe, timeout=60):
     raise TimeoutError("Service did not reach expected state")
 
 
-def api_url(compose):
-    host = compose("port", "api", "8000")
+def api_url(compose, index=1):
+    host = compose("port", "--index", str(index), "api", "8000")
     assert host.startswith("127.0.0.1:") and host.split(":")[1].isdigit()
     return "http://" + host
 

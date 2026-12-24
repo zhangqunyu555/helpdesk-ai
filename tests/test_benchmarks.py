@@ -1,0 +1,66 @@
+from collections import Counter
+
+import httpx
+import pytest
+
+from scripts.benchmarks.load import measure, mix, stats
+
+
+def test_load_plan_keeps_the_same_queries_and_counts_omitted_work():
+    plan = list(mix(40, 30))
+    assert plan == list(mix(40, 30))
+    assert Counter(task.kind for task in plan) == {
+        "user_list": 240,
+        "agent_list": 120,
+        "summary": 120,
+        "old_detail": 192,
+        "old_history": 144,
+        "search": 120,
+        "drafts": 120,
+        "flow": 24,
+    }
+    assert sum(t.steps for t in plan) == 1200
+    assert all(t.at < 30 and t.owner % 2 == t.agent % 2 == t.manual % 2 for t in plan)
+    with pytest.raises(ValueError):
+        list(mix(10, 0))
+
+
+def test_nearest_rank_never_erases_failed_attempts():
+    rows = [
+        {"ms": x, "status": 200 if x < 100 else 503, "ok": x < 100}
+        for x in range(1, 101)
+    ]
+    result = stats(rows)
+    assert (result["ok"], result["sent"]) == (99, 100)
+    assert result["p95_ms"] == 95 and result["p99_ms"] == 99
+    assert result["success_p95_ms"] == 95
+    assert result["codes"] == {"200": 99, "503": 1}
+    assert stats([])["p95_ms"] is None
+    assert stats([rows[-1]])["success_p95_ms"] is None
+
+
+def test_failed_first_write_stops_the_flow_without_counting_unsent_calls():
+    import asyncio
+
+    from scripts.benchmarks.load import Task
+
+    async def run():
+        async def failed(request):
+            assert request.url.path == "/drafts"
+            return httpx.Response(503, json={"detail": "do not log this private text"})
+
+        async with httpx.AsyncClient(
+            transport=httpx.MockTransport(failed), base_url="http://127.0.0.1"
+        ) as client:
+            return await measure(
+                [client],
+                {"r00000": "secret"},
+                [Task(0, "flow", 0, 0, 0, 0)],
+                duration=0,
+            )
+
+    data = asyncio.run(run())
+    assert data["planned"] == 6 and data["overall"]["sent"] == 1
+    assert data["not_sent"] == 5 and data["overall"]["ok"] == 0
+    assert not data["completed_flows"] and data["capacity_skips"] == 0
+    assert "secret" not in str(data) and "private text" not in str(data)
