@@ -216,6 +216,7 @@ def create_app(
             "STORE_UNAVAILABLE": "1",
             "AI_QUEUE_FULL": "1",
             "AI_CLUSTER_BUSY": "1",
+            "GENERATION_IN_PROGRESS": "1",
             "SEARCH_QUEUE_FULL": "1",
         }.get(error.code)
         return JSONResponse(
@@ -527,8 +528,26 @@ def create_app(
     def my_repairs(body: Device, user: User, request: Request):
         return store.memory.repairs(user, request.state.session_version, body.device)
 
+    generation_key = Header(
+        alias="Idempotency-Key", pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$"
+    )
+
+    @application.get("/api/ai/receipt")
+    def draft_receipt(
+        user: User, request: Request, key: Annotated[str, generation_key]
+    ):
+        previous = store.generation_receipt(user, request.state.session_version, key)
+        if previous is None:
+            raise HTTPException(404, "DRAFT_RECEIPT_NOT_FOUND")
+        return previous
+
     @application.post("/ai/draft")
-    async def ai_draft(body: AIInput, user: User, request: Request):
+    async def ai_draft(
+        body: AIInput,
+        user: User,
+        request: Request,
+        key: Annotated[str | None, generation_key] = None,
+    ):
         if settings.ai_mode == "off":
             raise HTTPException(503, "AI_DISABLED")
         strategy = body.strategy or (
@@ -541,11 +560,52 @@ def create_app(
         if (body.draft_id is None) != (body.expected_version is None):
             raise HTTPException(422, "DRAFT_ID_AND_VERSION_REQUIRED_TOGETHER")
 
+        operation = (
+            store.draft_operation(key, body.model_dump(mode="json"))
+            if key is not None
+            else None
+        )
+        began = perf_counter()
+
+        async def recovered(*, racing=False):
+            found = await asyncio.to_thread(
+                store.generation_receipt,
+                user,
+                request.state.session_version,
+                *operation,
+            )
+            if not found:
+                return None
+            # Another overlapping request can win at commit after local inference.
+            # Don't label charges as zero when we didn't observe the losing work.
+            calls = None if racing else 0
+            return {
+                **found,
+                "mode": settings.ai_mode,
+                "strategy": strategy,
+                "answer": "已找回上次保存的草稿。下方显示当前版本，请再次核对。",
+                "sources": [],
+                "citations": [],
+                "blocking_issues": [],
+                "memory": None,
+                "usage": None,
+                "trace": [{"event": "draft_recovered", "overlap": racing}],
+                "metrics": {
+                    "model_calls": calls,
+                    "tool_calls": calls,
+                    "elapsed_ms": round(1000 * (perf_counter() - began), 2),
+                },
+            }
+
         async def admitted_generation():
             async with (
                 gate.enter(user["id"]) as waited,
-                resources.generation_slot(user["id"], cluster_capacity, gate.per_user),
+                resources.generation_slot(
+                    user["id"], cluster_capacity, gate.per_user, key
+                ),
             ):
+                if operation and (result := await recovered()):
+                    return result
                 await asyncio.to_thread(resources.check_quota, user["id"])
                 queued = telemetry.tracer.start_span(
                     "ai.queue", start_time=time_ns() - int(waited * 1e9)
@@ -568,6 +628,7 @@ def create_app(
                             body.expected_version,
                             strategy=strategy,
                             memory=body.memory,
+                            operation=operation,
                             expected_scope=(user["team_id"], user["role"]),
                             session_version=request.state.session_version,
                         )
@@ -590,6 +651,18 @@ def create_app(
                 # release their waiter without ever starting a model request.
                 return await until_disconnect(request, admitted_generation())
         except DomainError as error:
+            if (
+                operation
+                and error.code
+                in (
+                    "GENERATION_ALREADY_SAVED",
+                    "MEMORY_CHANGED",
+                    "VERSION_CONFLICT",
+                    "DRAFT_ALREADY_CONFIRMED",
+                )
+                and (previous := await recovered(racing=True))
+            ):
+                return previous
             telemetry.rejected.labels(str(error.status_code)).inc()
             raise
         except asyncio.CancelledError:

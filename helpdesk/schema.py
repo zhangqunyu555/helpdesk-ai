@@ -90,6 +90,21 @@ ticket_events = Table(
     Column("request_id", String(32)),
 )
 
+draft_receipts = Table(
+    "draft_receipts",
+    metadata,
+    Column("user_id", String(32), ForeignKey("users.id"), primary_key=True),
+    Column("team_id", String(32), primary_key=True),
+    Column(
+        "key",
+        String(128).with_variant(String(128, collation="utf8mb4_bin"), "mysql"),
+        primary_key=True,
+    ),
+    Column("fingerprint", String(64), nullable=False),
+    Column("draft_id", String(32), ForeignKey("drafts.id"), nullable=False),
+    Column("saved_version", Integer, nullable=False),
+)
+
 receipts = Table(
     "receipts",
     metadata,

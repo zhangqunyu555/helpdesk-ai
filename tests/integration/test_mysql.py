@@ -279,3 +279,52 @@ def test_mysql_two_tabs_share_one_profile_and_consume_only_one_continuation(
     assert len(saved) == 1
     assert not store.memory.read(actor, 1)["context"]["value"]
     store.memory.clear(actor, 1, "profile", winners[0])
+
+
+def test_two_late_model_writes_cannot_commit_two_drafts_mysql(mysql_domain):
+    from uuid import uuid4
+
+    from helpdesk.schema import draft_receipts
+
+    store, ids = mysql_domain
+    uid = ids["alpha-user"]
+    who = store.get_user(uid)
+    gate = Barrier(2)
+    key = "late-" + uuid4().hex
+    command = store.draft_operation(key, {"message": "三楼投影仪黑屏"})
+
+    def save(i):
+        gate.wait(timeout=20)
+        try:
+            return store.create_draft(
+                uid,
+                "投影仪",
+                f"三楼投影仪黑屏，候选 {i}",
+                expected_scope=(who["team_id"], who["role"]),
+                operation=command,
+            )["id"]
+        except DomainError as exc:
+            assert exc.code == "GENERATION_ALREADY_SAVED"
+            return None
+
+    with ThreadPoolExecutor(2) as pool:
+        outcomes = list(pool.map(save, range(2)))
+    assert outcomes.count(None) == 1
+    with store.engine.connect() as db:
+        receipts = (
+            db.execute(
+                select(draft_receipts).where(
+                    draft_receipts.c.user_id == uid,
+                    draft_receipts.c.key == key,
+                )
+            )
+            .mappings()
+            .all()
+        )
+    assert len(receipts) == 1 and receipts[0]["draft_id"] in outcomes
+    assert (
+        store.generation_receipt(who, None, key)["draft"]["id"]
+        == receipts[0]["draft_id"]
+    )
+    with pytest.raises(DomainError, match="IDEMPOTENCY_KEY_REUSED"):
+        store.generation_receipt(who, None, key, "different")

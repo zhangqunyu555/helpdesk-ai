@@ -115,6 +115,28 @@ def test_two_independent_gates_share_one_bounded_pool_and_crash_recovery():
                 pass
         assert not list(first.client.scan_iter(match=name + ":*"))
 
+        async with first.generation_slot("a", 4, 2, "same-intent"):
+            with pytest.raises(DomainError, match="GENERATION_IN_PROGRESS"):
+                async with other.generation_slot("a", 4, 2, "same-intent"):
+                    pytest.fail("The same request reached the provider twice")
+            async with (
+                other.generation_slot("b", 4, 2, "same-intent"),
+                other.generation_slot("a", 4, 2, "other-intent"),
+            ):
+                assert not any(
+                    "intent" in key for key in first.client.scan_iter(match=name + ":*")
+                )
+        assert not list(first.client.scan_iter(match=name + ":*"))
+
+        # A timed-out owner must not release a replacement's request lock.
+        stale = first.claim("a", 4, 2, "same-intent")
+        first.client.delete(*stale[:-1])
+        async with other.generation_slot("a", 4, 2, "same-intent"):
+            first.release(stale)
+            with pytest.raises(DomainError, match="GENERATION_IN_PROGRESS"):
+                first.claim("a", 4, 2, "same-intent")
+        assert not list(first.client.scan_iter(match=name + ":*"))
+
         # Simulate the original worker dying without releasing its lease.
         abandoned = first.claim("d", 1, 1)
         keys = list(first.client.scan_iter(match=name + ":*"))

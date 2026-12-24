@@ -264,6 +264,17 @@ def _offline_question(message, existing):
         message,
     ):
         return "请补充设备名称或编号。"
+    uncertain_sites = list(
+        re.finditer(
+            r"(?:地点|位置|区域)(?:还|尚)?(?:没确定|未确定|不确定|未知|没问到|没确认|不清楚)",
+            message,
+        )
+    )
+    if uncertain_sites and not re.search(
+        r"(?:地点|位置|区域)(?:是|在)[^，。！？\s]+|在[^，。！？\n]{1,20}(?:室|楼|厅|仓库|车间|工位)",
+        message[uncertain_sites[-1].end() :],
+    ):
+        return "请补充设备所在位置。"
     if (
         re.search("同一时间|同一时刻|同时", message)
         and re.search("常亮|一直亮|亮着", message)
@@ -707,6 +718,7 @@ async def generate_draft(
     *,
     strategy: str | None = None,
     memory: MemoryUse | None = None,
+    operation: tuple[str, str] | None = None,
     expected_scope=None,
     session_version=None,
     save: bool = True,
@@ -819,6 +831,7 @@ async def generate_draft(
                 reply.draft.description,
                 expected_scope=scope,
                 memory_plan=plan,
+                operation=operation,
                 session_version=session_version,
                 citations=[item.model_dump() for item in reply.citations],
             )
@@ -832,6 +845,7 @@ async def generate_draft(
                 expected_version,
                 expected_scope=scope,
                 memory_plan=plan,
+                operation=operation,
                 session_version=session_version,
                 citations=[item.model_dump() for item in reply.citations],
             )

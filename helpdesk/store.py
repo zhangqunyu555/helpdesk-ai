@@ -36,6 +36,7 @@ from helpdesk.schema import (
     document_heads,
     documents,
     draft_evidence,
+    draft_receipts,
     drafts,
     jobs,
     metadata,
@@ -46,7 +47,7 @@ from helpdesk.schema import (
     users,
 )
 
-SCHEMA_REVISION = "009_memory"
+SCHEMA_REVISION = "010_draft_receipts"
 
 
 @lru_cache(maxsize=1)
@@ -629,6 +630,64 @@ class Store:
             user = self._user(session, uid)
             return self._evidence(session, user, self._draft(session, user, did))
 
+    @classmethod
+    def draft_operation(cls, key, payload):
+        return key, cls._fingerprint(key, payload)
+
+    @staticmethod
+    def _draft_receipt(session, user, key, fingerprint):
+        row = (
+            session.execute(
+                select(draft_receipts).where(
+                    draft_receipts.c.user_id == user["id"],
+                    draft_receipts.c.team_id == user["team_id"],
+                    draft_receipts.c.key == key,
+                )
+            )
+            .mappings()
+            .first()
+        )
+        if row and fingerprint is not None and row["fingerprint"] != fingerprint:
+            raise DomainError(409, "IDEMPOTENCY_KEY_REUSED")
+        return row
+
+    def generation_receipt(self, actor, version, key, fingerprint=None):
+        with Session(self.engine) as session:
+            user = self._user(
+                session,
+                actor["id"],
+                expected_scope=(actor["team_id"], actor["role"]),
+                session_version=version,
+            )
+            row = self._draft_receipt(session, user, key, fingerprint)
+            if row is None:
+                return None
+            return {
+                "draft": self._draft(session, user, row["draft_id"]),
+                "saved_version": row["saved_version"],
+            }
+
+    def _check_generation(self, session, user, operation):
+        # _user holds the actor's row during an AI write. A lost Redis lease
+        # or a parallel offline client cannot commit a second effect.
+        if operation and self._draft_receipt(session, user, *operation):
+            raise DomainError(409, "GENERATION_ALREADY_SAVED")
+
+    @staticmethod
+    def _record_generation(session, user, operation, draft):
+        if operation:
+            key, fingerprint = operation
+            session.execute(
+                insert(draft_receipts).values(
+                    user_id=user["id"],
+                    team_id=user["team_id"],
+                    key=key,
+                    fingerprint=fingerprint,
+                    draft_id=draft["id"],
+                    saved_version=draft["version"],
+                )
+            )
+
     def create_draft(
         self,
         uid,
@@ -638,6 +697,7 @@ class Store:
         expected_scope=None,
         citations=(),
         memory_plan=None,
+        operation=None,
         session_version=None,
     ):
         title, description = self._content(title, description)
@@ -646,8 +706,10 @@ class Store:
                 session,
                 uid,
                 expected_scope=expected_scope,
+                lock=operation is not None,
                 session_version=session_version,
             )
+            self._check_generation(session, user, operation)
             if memory_plan:
                 memory.finish(session, user, memory_plan, drafted=True)
             draft = {
@@ -664,6 +726,7 @@ class Store:
             }
             session.execute(insert(drafts).values(**draft))
             self._save_evidence(session, user, draft, citations)
+            self._record_generation(session, user, operation, draft)
             return draft
 
     def get_draft(self, uid, did):
@@ -681,6 +744,7 @@ class Store:
         expected_scope=None,
         citations=(),
         memory_plan=None,
+        operation=None,
         session_version=None,
     ):
         title, description = self._content(title, description)
@@ -690,8 +754,10 @@ class Store:
                 session,
                 uid,
                 expected_scope=expected_scope,
+                lock=operation is not None,
                 session_version=session_version,
             )
+            self._check_generation(session, user, operation)
             if memory_plan:
                 memory.finish(session, user, memory_plan, drafted=True)
             draft = self._draft(session, user, did, lock=True)
@@ -717,6 +783,7 @@ class Store:
                 raise DomainError(409, "VERSION_CONFLICT")
             updated = self._draft(session, user, did)
             self._save_evidence(session, user, updated, citations)
+            self._record_generation(session, user, operation, updated)
             return updated
 
     def confirm_draft(self, uid, did, expected_version, key):
