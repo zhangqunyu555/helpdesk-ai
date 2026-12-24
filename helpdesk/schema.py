@@ -7,15 +7,17 @@ from sqlalchemy import (
     Column,
     Float,
     ForeignKey,
+    ForeignKeyConstraint,
     Index,
     Integer,
+    LargeBinary,
     MetaData,
     String,
     Table,
     Text,
     false,
 )
-from sqlalchemy.dialects.mysql import MEDIUMTEXT
+from sqlalchemy.dialects.mysql import BINARY, MEDIUMTEXT
 
 metadata = MetaData()
 users = Table(
@@ -195,3 +197,18 @@ ticket_counts = Table(
     Column("total", BigInteger, nullable=False),
     CheckConstraint("total >= 0", name="ck_ticket_counts_nonnegative"),
 )
+
+manual_postings = Table(
+    "manual_postings",
+    metadata,
+    Column("term", LargeBinary(32).with_variant(BINARY(32), "mysql"), primary_key=True),
+    Column("doc_id", String(64), primary_key=True),
+    Column("version", Integer, primary_key=True),
+    Column("windows", BigInteger, nullable=False),
+    ForeignKeyConstraint(
+        ["doc_id", "version"],
+        ["documents.id", "documents.version"],
+        name="fk_postings_document",
+    ),
+)
+Index("ix_postings_version", manual_postings.c.doc_id, manual_postings.c.version)

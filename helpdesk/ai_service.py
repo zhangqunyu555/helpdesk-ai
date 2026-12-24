@@ -163,8 +163,11 @@ def _read_tools(
         budget.tool()
         query = SearchInput(query=query).query
         await _check_scope(store, user_id, scope)
-        documents = await asyncio.to_thread(store.list_documents, user_id)
-        found = await asyncio.to_thread(rank_manuals, documents, query)
+        if getattr(store,"managed",False):
+            found=await asyncio.to_thread(store.search_manuals,user_id,query)
+        else:
+            documents = await asyncio.to_thread(store.list_documents, user_id)
+            found = await asyncio.to_thread(rank_manuals, documents, query)
         await _check_scope(store, user_id, scope)
         for source in found:
             remember(source)

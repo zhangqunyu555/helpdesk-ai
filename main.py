@@ -144,6 +144,14 @@ def create_app(
         queue_size=int(os.getenv("AI_QUEUE_SIZE", "16")),
         wait_timeout=float(os.getenv("AI_QUEUE_TIMEOUT", "5")),
     )
+    # Short indexed reads must not wait behind slow, metered generation.
+    search_gate = AdmissionGate(
+        capacity=int(os.getenv("SEARCH_CONCURRENCY", "8")),
+        per_user=int(os.getenv("SEARCH_PER_USER", "2")),
+        queue_size=int(os.getenv("SEARCH_QUEUE_SIZE", "48")),
+        wait_timeout=float(os.getenv("SEARCH_QUEUE_TIMEOUT", "3")),
+        service="SEARCH",
+    )
     cached = CachedStore(store, resources)
 
     @asynccontextmanager
@@ -166,6 +174,7 @@ def create_app(
     application.state.store = store
     application.state.resources = resources
     application.state.gate = gate
+    application.state.search_gate = search_gate
     application.add_middleware(BodyLimit)
     application.middleware("http")(telemetry.middleware)
 
@@ -180,10 +189,15 @@ def create_app(
 
     @application.exception_handler(DomainError)
     async def domain_error(_: Request, error: DomainError):
+        retry = {
+            "LOGIN_THROTTLED": "60",
+            "AI_QUEUE_FULL": "1",
+            "SEARCH_QUEUE_FULL": "1",
+        }.get(error.code)
         return JSONResponse(
             status_code=error.status_code,
             content={"detail": error.code},
-            headers={"Retry-After": "60"} if error.code == "LOGIN_THROTTLED" else None,
+            headers={"Retry-After": retry} if retry else None,
         )
 
     def current_user(
@@ -440,6 +454,7 @@ def create_app(
             raise HTTPException(403, "FORBIDDEN")
         return {
             "admission": gate.snapshot(),
+            "search_admission": search_gate.snapshot(),
             "scope": "single_process",
             "redis": {
                 "enabled": resources.client is not None,
@@ -508,7 +523,7 @@ def create_app(
     @application.post("/api/manuals/search")
     async def manual_search(body: SearchInput, user: User, request: Request):
         async def read():
-            async with gate.enter(user["id"]):
+            async with search_gate.enter(user["id"]):
                 return await search_references(cached, user, body.query)
 
         return await until_disconnect(request, read())

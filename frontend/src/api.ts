@@ -108,6 +108,11 @@ const messages: Record<string, string> = {
   ai_generation_failed: "模型调用失败，请检查服务端配置后重试。",
   AI_SCOPE_CHANGED: "团队或角色已变化，本轮结果已停止返回，请重新登录后重试。",
   DRAFT_NOT_FOUND: "这份草稿不可见或已不存在，请回到我的草稿重新选择。",
+  SEARCH_QUEUE_FULL: "检索排队人数较多，请稍后重试。",
+  SEARCH_QUEUE_TIMEOUT: "检索等待超时，请稍后重试。",
+  SEARCH_TOO_BROAD: "匹配内容太多，请补充设备型号或错误码。",
+  SOURCE_CHANGED: "手册刚刚换版，请重新检索。",
+  QUEUE_COUNTS_OUT_OF_SYNC: "汇总数据需要核对，请联系管理员。",
   AI_QUEUE_FULL: "当前请求较多，队列已满，请稍后重试。",
 };
 

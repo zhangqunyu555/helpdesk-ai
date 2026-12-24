@@ -124,8 +124,17 @@ class Traffic:
             row["status"] = res.status_code
             row["request_id"] = res.headers.get("X-Request-ID", "")
             if res.status_code != expected:
-                if res.status_code == 429 and b'"AI_QUEUE_FULL"' in res.content:
-                    row["error"] = "AI_QUEUE_FULL"
+                if res.status_code in (429, 503):
+                    for reason in [
+                        "AI_QUEUE_FULL",
+                        "AI_QUEUE_TIMEOUT",
+                        "SEARCH_QUEUE_FULL",
+                        "SEARCH_QUEUE_TIMEOUT",
+                        "STORE_UNAVAILABLE",
+                    ]:
+                        if reason.encode() in res.content:
+                            row["error"] = reason
+                            break
                 raise AttemptFailed
             data = res.json()
             if not check(data):

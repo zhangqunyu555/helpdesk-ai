@@ -244,7 +244,9 @@ def test_draft_pages_use_updated_time_then_id_and_keep_user_scope(client):
     assert client.get("/api/drafts", headers=user).json()["items"] == []
 
 
-def test_search_can_run_in_provider_mode_with_no_provider_or_writes(client, monkeypatch):
+def test_search_can_run_in_provider_mode_with_no_provider_or_writes(
+    client, monkeypatch
+):
     import main
 
     async def never(*args, **kwargs):
@@ -288,16 +290,23 @@ def test_search_validates_the_body_and_never_accepts_a_new_identity(client):
 def test_search_is_scoped_and_can_return_no_result(client):
     endpoint = "/api/manuals/search"
     prompt = {"query": "A100 网络 B200 打印"}
-    for user, wanted in [("alpha-user", "alpha-network"), ("beta-agent", "beta-printer")]:
+    for user, wanted in [
+        ("alpha-user", "alpha-network"),
+        ("beta-agent", "beta-printer"),
+    ]:
         headers = login(client, user)
         data = client.post(endpoint, headers=headers, json=prompt).json()
         assert [hit["id"] for hit in data["sources"]] == [wanted]
-        no_hit = client.post(endpoint, headers=headers, json={"query": "ZXQV9008"}).json()
+        no_hit = client.post(
+            endpoint, headers=headers, json={"query": "ZXQV9008"}
+        ).json()
         assert no_hit["sources"] == [] and not no_hit["citations"]
         assert "未找到" in no_hit["answer"]
 
 
-def test_scope_change_during_manual_read_does_not_return_old_snippets(client, monkeypatch):
+def test_scope_change_during_manual_read_does_not_return_old_snippets(
+    client, monkeypatch
+):
     from sqlalchemy import update
 
     from helpdesk.store import users
@@ -317,3 +326,27 @@ def test_scope_change_during_manual_read_does_not_return_old_snippets(client, mo
     result = client.post("/api/manuals/search", headers=headers, json={"query": "A100"})
     assert result.status_code == 403
     assert result.json() == {"detail": "AI_SCOPE_CHANGED"}
+
+
+def test_search_and_generation_saturate_independently(client):
+    headers = login(client, "alpha-user")
+    model_gate = client.app.state.gate
+    search_gate = client.app.state.search_gate
+    assert search_gate is not model_gate
+    # Occupy the real gate without making a provider request.
+    model_gate.active = model_gate.capacity
+    model_gate.queue_size = 0
+    r = client.post("/api/manuals/search", headers=headers, json={"query": "A100"})
+    assert r.status_code == 200 and r.json()["sources"]
+    search_gate.active = search_gate.capacity
+    search_gate.queue_size = 0
+    r = client.post("/api/manuals/search", headers=headers, json={"query": "A100"})
+    assert r.status_code == 429 and r.json()["detail"] == "SEARCH_QUEUE_FULL"
+    assert r.headers["Retry-After"] == "1"
+    model_gate.active = 0
+    assert (
+        client.post(
+            "/ai/draft", headers=headers, json={"message": "A100 无法联网"}
+        ).status_code
+        == 200
+    )

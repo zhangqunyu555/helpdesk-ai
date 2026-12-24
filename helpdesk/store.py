@@ -28,7 +28,7 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
-from helpdesk import queue_counts
+from helpdesk import manual_index, queue_counts
 from helpdesk.errors import DomainError
 from helpdesk.observability import request_id
 from helpdesk.schema import (
@@ -45,7 +45,7 @@ from helpdesk.schema import (
     users,
 )
 
-SCHEMA_REVISION = "007_queue_counts"
+SCHEMA_REVISION = "008_manual_index"
 
 
 @lru_cache(maxsize=1)
@@ -87,6 +87,9 @@ class Store:
         legacy_counts = inspector.has_table("tickets") and not inspector.has_table(
             "ticket_counts"
         )
+        legacy_index = inspector.has_table("documents") and not inspector.has_table(
+            "manual_postings"
+        )
         metadata.create_all(self.engine)
         required = {"is_demo", "session_version"}
         if not required.issubset(
@@ -106,6 +109,9 @@ class Store:
                 connection.exec_driver_sql(
                     "ALTER TABLE drafts ADD COLUMN updated_at VARCHAR(40) NOT NULL DEFAULT ''"
                 )
+        if legacy_index:
+            with self.engine.begin() as c:
+                manual_index.rebuild(c)
         if legacy_counts:
             with self.engine.begin() as c:
                 queue_counts.rebuild(c)
@@ -344,6 +350,7 @@ class Store:
                             is_current=True,
                         )
                     )
+                    manual_index.write(session, document_id, 1, title, text)
 
     def authenticate(self, username, password, *, with_version=False):
         with Session(self.engine) as session:
@@ -787,6 +794,11 @@ class Store:
             if not row:
                 raise DomainError(404, "DOCUMENT_NOT_FOUND")
             return dict(row)
+
+    def search_manuals(self, uid, query):
+        with Session(self.engine) as session:
+            user = self._user(session, uid)
+            return manual_index.search(session, user["team_id"], query)
 
     def list_documents(self, uid):
         with Session(self.engine) as session:

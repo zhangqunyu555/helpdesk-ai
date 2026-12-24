@@ -18,7 +18,10 @@ from helpdesk.store import DomainError
 class AdmissionGate:
     """One process, per-user fairness: an ineligible head cannot block other users."""
 
-    def __init__(self, capacity=4, per_user=2, queue_size=16, wait_timeout=5.0):
+    def __init__(
+        self, capacity=4, per_user=2, queue_size=16, wait_timeout=5.0, *, service="AI"
+    ):
+        self.service = service
         if min(capacity, per_user) < 1 or queue_size < 0 or wait_timeout <= 0:
             raise ValueError("Invalid admission limits")
         self.capacity, self.per_user = capacity, per_user
@@ -44,7 +47,7 @@ class AdmissionGate:
                 acquired = True
             else:
                 if len(self.waiting) >= self.queue_size:
-                    raise DomainError(429, "AI_QUEUE_FULL")
+                    raise DomainError(429, f"{self.service}_QUEUE_FULL")
                 self.waiting.append(entry)
                 try:
                     async with asyncio.timeout(self.wait_timeout):
@@ -52,7 +55,7 @@ class AdmissionGate:
                     self.waiting.remove(entry)
                     acquired = True
                 except TimeoutError:
-                    raise DomainError(503, "AI_QUEUE_TIMEOUT") from None
+                    raise DomainError(503, f"{self.service}_QUEUE_TIMEOUT") from None
                 finally:
                     if not acquired:
                         self.waiting.remove(entry)

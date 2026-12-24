@@ -118,6 +118,19 @@ def seed(compose, scale):
             "--rebuild-offline",
             timeout=600,
         )
+    if sql(compose, "SHOW TABLES LIKE 'manual_postings';"):
+        compose(
+            "run",
+            "--rm",
+            "--no-deps",
+            "-T",
+            "migrate",
+            "python",
+            "-m",
+            "helpdesk.manual_index",
+            "--rebuild-offline",
+            timeout=900,
+        )
     counts = sql(
         compose,
         "SELECT (SELECT count(*) FROM tickets),(SELECT count(*) FROM ticket_events),(SELECT count(*) FROM documents WHERE is_current=1);",

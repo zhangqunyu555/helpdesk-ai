@@ -16,32 +16,47 @@ def terms(text):
         yield value, match.start(), match.start() + len(value)
 
 
+def query_terms(query):
+    want = {word for word, _, _ in terms(query)}
+    ids = {word for word in want if IDENTIFIER.fullmatch(word)}
+    codes = {word for word in ids if re.fullmatch(r"(?:E|ERR)\d+", word)}
+    return want, ids, codes
+
+
+def window_count(body):
+    return 1 + (max(0, len(body) - LIMIT) + STEP - 1) // STEP
+
+
+def windows(begin, end, count):
+    window = min(begin // STEP, count - 1)
+    for slot in (window, window - 1):
+        if slot >= 0 and end <= slot * STEP + LIMIT:
+            yield slot
+
+
+def priority(title, body, ids, codes):
+    matched = title | body
+    return (
+        len(matched & codes),
+        len(matched & ids),
+        len(matched),
+        len(title),
+        len(body & codes),
+        len(body),
+    )
+
+
 def _best_excerpt(document, want, ids, codes):
     title = {word for word, _, _ in terms(document["title"])} & want
     body = document["text"]
-    count = 1 + (max(0, len(body) - LIMIT) + STEP - 1) // STEP
+    count = window_count(body)
     hits = [set() for _ in range(count)]
     for word, begin, end in terms(body):
-        if word not in want:
-            continue
-        window = min(begin // STEP, count - 1)
-        for slot in (window, window - 1):
-            if slot >= 0 and end <= slot * STEP + LIMIT:
+        if word in want:
+            for slot in windows(begin, end, count):
                 hits[slot].add(word)
-
-    def priority(slot):
-        matched = title | hits[slot]
-        return (
-            len(matched & codes),
-            len(matched & ids),
-            len(matched),
-            len(title),
-            len(hits[slot] & codes),
-            len(hits[slot]),
-        )
-
-    best = max(range(count), key=priority)
-    score = priority(best)
+    best = max(range(count), key=lambda slot: priority(title, hits[slot], ids, codes))
+    score = priority(title, hits[best], ids, codes)
     matches = title | hits[best]
     if not matches:
         return None
@@ -76,11 +91,9 @@ def _best_excerpt(document, want, ids, codes):
 
 def rank_manuals(documents, query):
     """Prefer exact error codes, then other device identifiers and local overlap."""
-    want = {word for word, _, _ in terms(query)}
+    want, ids, codes = query_terms(query)
     if not want:
         return []
-    ids = {word for word in want if IDENTIFIER.fullmatch(word)}
-    codes = {word for word in ids if re.fullmatch(r"(?:E|ERR)\d+", word)}
     ranked = []
     for doc in documents:
         match = _best_excerpt(doc, want, ids, codes)

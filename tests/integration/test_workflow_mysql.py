@@ -126,3 +126,43 @@ def test_utf8mb4_maximum_document_and_replacement_before_confirm():
     finally:
         store.engine.dispose()
         observer.dispose()
+
+
+def test_mysql_search_index_survives_offline_rebuild_and_respects_versions():
+    from helpdesk import manual_index
+    from helpdesk.jobs import drain_local
+    from helpdesk.retrieval import rank_manuals
+
+    url = database()
+    inspector = create_engine(url)
+    cfg = Config(str(Path(__file__).resolve().parents[2] / "alembic.ini"))
+    with inspector.begin() as c:
+        cfg.attributes["connection"] = c
+        command.upgrade(cfg, "head")
+        command.upgrade(cfg, "head")
+        command.check(cfg)
+    store = Store(url)
+    try:
+        store.seed_demo("local-test-password")
+        with inspector.connect() as c:
+            ids = dict(c.execute(text("SELECT username,id FROM users")).all())
+        author, owner = ids["alpha-agent"], ids["alpha-user"]
+        code = "E9248"
+        job = store.submit_document(
+            author, "E92480", "不可截为另一个编号。" + "。" * 49600 + code + " 保留原文"
+        )
+        drain_local(store)
+        assert store.search_manuals(owner, code) == rank_manuals(
+            store.list_documents(owner), code
+        )
+        assert store.search_manuals(owner, code)[0]["excerpt_start"] > 40000
+        with inspector.begin() as c:
+            manual_index.rebuild(c)
+        assert store.search_manuals(ids["beta-user"], code) == []
+        assert store.search_manuals(owner, code)[0]["version"] == 1
+        store.submit_document(author, "改版", "编号已经停用", job["doc_id"])
+        drain_local(store)
+        assert not store.search_manuals(owner, code)
+    finally:
+        store.engine.dispose()
+        inspector.dispose()

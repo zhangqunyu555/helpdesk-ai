@@ -11,6 +11,7 @@ from datetime import UTC, datetime
 from sqlalchemy import func, insert, select, update
 from sqlalchemy.orm import Session
 
+from helpdesk import manual_index
 from helpdesk.store import document_heads, documents, jobs, outbox
 
 DEFAULT_QUEUE = "helpdesk-agent.document-import.v1"
@@ -196,6 +197,9 @@ def process_event(store, event, processor=normalize_document):
                         team_id=job["team_id"],
                         is_current=True,
                     )
+                )
+                manual_index.write(
+                    session, job["doc_id"], job["doc_version"], title, text
                 )
                 status = "completed"
             session.execute(
