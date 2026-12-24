@@ -333,7 +333,7 @@ def validate_pairs(results):
                 for key in ("harness", "model", "mode", "processes", "cases")
             )
         )
-    for label in ("pair", "soak-40", "gateway-peak"):
+    for label in ("pair", "pair-standard", "soak-40", "gateway-peak"):
         left, right = label + "-before", label + "-after"
         if left in results or right in results:
             check({left, right} <= results.keys())
