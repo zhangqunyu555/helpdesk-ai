@@ -10,6 +10,7 @@ from dotenv import load_dotenv
 from pika.exceptions import AMQPError
 from sqlalchemy.exc import SQLAlchemyError
 
+from helpdesk.config import database_target, is_demo
 from helpdesk.jobs import DEFAULT_QUEUE, RabbitBroker, drain_local, publish_pending
 from helpdesk.store import Store
 
@@ -50,9 +51,13 @@ def main():
     if not 1 <= args.limit <= 1000:
         parser.error("--limit must be between 1 and 1000")
     default_file = Path(__file__).resolve().parents[1] / "data/private/helpdesk.db"
-    if not os.environ.get("DATABASE_URL"):
+    demo = is_demo()
+    if not demo and args.mode == "local":
+        parser.error("Local SQL drain requires APP_ENV=demo")
+    target = database_target()
+    if not target:
         default_file.parent.mkdir(parents=True, exist_ok=True)
-    database_url = os.environ.get("DATABASE_URL", f"sqlite:///{default_file}")
+    database_url = target or f"sqlite:///{default_file}"
     broker_url = os.environ.get("RABBITMQ_URL")
     if args.mode != "local" and not broker_url:
         parser.error(
@@ -63,7 +68,9 @@ def main():
         while True:
             try:
                 if store is None:
-                    store = Store(database_url)
+                    store = Store(database_url, initialize=demo)
+                if not demo and not store.ready():
+                    raise SQLAlchemyError("Database not ready")
                 if args.mode != "local" and broker is None:
                     broker = RabbitBroker(
                         broker_url, os.environ.get("RABBITMQ_QUEUE", DEFAULT_QUEUE)

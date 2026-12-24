@@ -8,7 +8,9 @@ from contextlib import asynccontextmanager
 from time import monotonic
 
 from redis import Redis
+from redis.backoff import NoBackoff
 from redis.exceptions import RedisError
+from redis.retry import Retry
 
 from helpdesk.store import DomainError
 
@@ -90,7 +92,11 @@ class RedisServices:
     ):
         self.client = (
             Redis.from_url(
-                url, decode_responses=True, socket_timeout=1, socket_connect_timeout=1
+                url,
+                decode_responses=True,
+                socket_timeout=1,
+                socket_connect_timeout=1,
+                retry=Retry(NoBackoff(), 0),
             )
             if url
             else None
@@ -98,6 +104,31 @@ class RedisServices:
         self.limit, self.window, self.cache_ttl = limit, window, cache_ttl
         self.namespace = namespace
         self.hits = self.misses = self.errors = 0
+
+    def ready(self):
+        try:
+            return self.client is None or bool(self.client.ping())
+        except RedisError:
+            self.errors += 1
+            return False
+
+    def login_limit(self, username, peer):
+        if self.client is None:
+            return
+        for scope, value, limit in (
+            ("peer", peer, 60),
+            ("account", username.strip().casefold(), 8),
+        ):
+            key = hashlib.sha256(value.encode()).hexdigest()
+            try:
+                attempts, _ = self.client.eval(
+                    _QUOTA, 1, f"{self.namespace}:login:{scope}:{key}", 60
+                )
+            except RedisError:
+                self.errors += 1
+                raise DomainError(503, "LOGIN_SERVICE_UNAVAILABLE") from None
+            if attempts > limit:
+                raise DomainError(429, "LOGIN_THROTTLED")
 
     def check_quota(self, user_id):
         if self.client is None:

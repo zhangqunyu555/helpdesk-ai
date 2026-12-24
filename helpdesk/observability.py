@@ -1,9 +1,12 @@
 """Low-cardinality metrics and optional OTLP spans; never log request bodies."""
 
+import json
+import logging
 from contextvars import ContextVar
 from time import perf_counter
 from uuid import uuid4
 
+from fastapi.responses import JSONResponse
 from opentelemetry.sdk.resources import Resource
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import BatchSpanProcessor
@@ -14,6 +17,11 @@ from prometheus_client import (
     Histogram,
     generate_latest,
 )
+
+http_log = logging.getLogger("helpdesk.http")
+if not http_log.hasHandlers():
+    http_log.addHandler(logging.StreamHandler())
+    http_log.setLevel(logging.INFO)
 
 request_id = ContextVar("request_id", default="")
 
@@ -81,20 +89,62 @@ class Telemetry:
         token = request_id.set(rid)
         start = perf_counter()
         status = 500
+        method = (
+            request.method
+            if request.method
+            in {"GET", "HEAD", "POST", "PUT", "PATCH", "OPTIONS", "DELETE"}
+            else "OTHER"
+        )
+        error_class = None
         try:
-            with self.tracer.start_as_current_span("http.request") as span:
+            with self.tracer.start_as_current_span(
+                "http.request", record_exception=False, set_status_on_exception=False
+            ) as span:
                 span.set_attribute("request.id", rid)
-                span.set_attribute("http.request.method", request.method)
-                response = await call_next(request)
+                span.set_attribute("http.request.method", method)
+                try:
+                    response = await call_next(request)
+                except Exception as exc:  # noqa: BLE001 - sanitize at the HTTP boundary
+                    # Avoid dumping request data, upstream bodies or SQL into traces.
+                    error_class = type(exc).__name__
+                    response = JSONResponse(
+                        status_code=500, content={"detail": "INTERNAL_ERROR"}
+                    )
                 status = response.status_code
                 span.set_attribute("http.response.status_code", status)
                 response.headers["X-Request-ID"] = rid
+                response.headers["X-Content-Type-Options"] = "nosniff"
+                response.headers["Referrer-Policy"] = "no-referrer"
+                response.headers["X-Frame-Options"] = "DENY"
+                if request.url.path == "/":
+                    response.headers["Content-Security-Policy"] = (
+                        "default-src 'self'; frame-ancestors 'none'; base-uri 'none'; "
+                        "object-src 'none'; form-action 'self'; img-src 'self' data:"
+                    )
+                elif not request.url.path.startswith("/assets/"):
+                    response.headers["Cache-Control"] = "no-store"
                 return response
         finally:
             route = getattr(request.scope.get("route"), "path", "unmatched")
-            self.requests.labels(route, request.method, str(status)).inc()
-            self.latency.labels(route).observe(perf_counter() - start)
+            seconds = perf_counter() - start
+            self.requests.labels(route, method, str(status)).inc()
+            self.latency.labels(route).observe(seconds)
             request_id.reset(token)
+            if status >= 400 or route not in ("/health", "/readyz", "/metrics"):
+                http_log.log(
+                    logging.ERROR if status >= 500 else logging.INFO,
+                    json.dumps(
+                        {
+                            "request_id": rid,
+                            "route": route,
+                            "method": method,
+                            "status": status,
+                            "duration_ms": round(seconds * 1000, 2),
+                            "error_class": error_class,
+                        },
+                        separators=(",", ":"),
+                    ),
+                )
 
     def render(self):
         return generate_latest(self.registry)

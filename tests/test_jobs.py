@@ -218,7 +218,7 @@ def test_worker_reconnects_after_transport_failure(domain, monkeypatch, capsys):
     store, _ = domain
     broker = Mock()
     factory = Mock(side_effect=[AMQPConnectionError(), broker])
-    monkeypatch.setattr(worker, "Store", lambda url: store)
+    monkeypatch.setattr(worker, "Store", lambda url, *, initialize: store)
     monkeypatch.setattr(worker, "RabbitBroker", factory)
     monkeypatch.setattr(
         worker, "run_cycle", Mock(side_effect=[{"consumed": 1}, KeyboardInterrupt()])

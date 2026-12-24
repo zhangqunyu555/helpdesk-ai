@@ -6,6 +6,8 @@ from alembic import command
 from alembic.config import Config
 from sqlalchemy import create_engine, inspect, text
 
+from helpdesk.store import SCHEMA_REVISION
+
 
 def test_migrations_adopt_v1_without_losing_rows(tmp_path):
     engine = create_engine(f"sqlite:///{tmp_path / 'legacy.db'}")
@@ -34,7 +36,7 @@ def test_migrations_adopt_v1_without_losing_rows(tmp_path):
         )
         assert (
             connection.scalar(text("SELECT version_num FROM alembic_version"))
-            == "004_ticket_history"
+            == SCHEMA_REVISION
         )
         assert {"document_jobs", "outbox", "document_heads"} <= set(
             inspect(connection).get_table_names()

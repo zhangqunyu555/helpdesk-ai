@@ -11,12 +11,24 @@ from typing import Annotated, Literal
 
 import jwt
 from dotenv import load_dotenv
-from fastapi import Depends, FastAPI, Header, HTTPException, Query, Request, Response
+from fastapi import (
+    APIRouter,
+    Depends,
+    FastAPI,
+    Header,
+    HTTPException,
+    Query,
+    Request,
+    Response,
+)
+from fastapi.exceptions import RequestValidationError
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy.exc import SQLAlchemyError
 
 from helpdesk.ai_service import SearchInput, generate_draft, search_references
+from helpdesk.config import Settings
 from helpdesk.graph_lab import GraphLab
 from helpdesk.observability import Telemetry
 from helpdesk.resources import (
@@ -104,21 +116,26 @@ def create_app(
     jwt_secret: str | None = None,
     demo_password: str | None = None,
 ) -> FastAPI:
+    settings = Settings.load(database_url, jwt_secret, demo_password)
     data_dir = ROOT / "data" / "private"
-    data_dir.mkdir(parents=True, exist_ok=True)
+    if settings.demo:
+        data_dir.mkdir(parents=True, exist_ok=True)
+    secret = settings.secret or local_secret(data_dir)
     store = Store(
-        database_url
-        or os.getenv("DATABASE_URL")
-        or f"sqlite:///{data_dir / 'helpdesk.db'}"
+        settings.database_url or f"sqlite:///{data_dir / 'helpdesk.db'}",
+        initialize=settings.demo,
     )
-    secret = jwt_secret or local_secret(data_dir)
-    if os.getenv("SEED_DEMO", "1") == "1":
+    if settings.seed:
         store.seed_demo(demo_password or os.getenv("DEMO_PASSWORD", "DemoPass123!"))
     resources = RedisServices(
-        os.getenv("REDIS_URL"), limit=int(os.getenv("AI_QUOTA", "12"))
+        settings.redis_url, limit=int(os.getenv("AI_QUOTA", "12"))
     )
     telemetry = Telemetry(os.getenv("OTEL_EXPORTER_OTLP_ENDPOINT"))
-    graph = GraphLab(os.getenv("GRAPH_CHECKPOINT_PATH", str(data_dir / "graph.sqlite")))
+    graph = (
+        GraphLab(os.getenv("GRAPH_CHECKPOINT_PATH", str(data_dir / "graph.sqlite")))
+        if settings.demo
+        else None
+    )
     gate = AdmissionGate(
         capacity=int(os.getenv("AI_CONCURRENCY", "4")),
         per_user=int(os.getenv("AI_PER_USER", "2")),
@@ -133,20 +150,37 @@ def create_app(
             yield
         finally:
             resources.close()
-            graph.close()
+            if graph:
+                graph.close()
             telemetry.close()
             store.engine.dispose()
 
-    application = FastAPI(title="Helpdesk Agent", version="1.0.0", lifespan=lifespan)
+    application = FastAPI(
+        title="Helpdesk Agent",
+        version="1.0.0",
+        lifespan=lifespan,
+        openapi_url="/openapi.json" if settings.demo else None,
+    )
     application.state.store = store
     application.state.resources = resources
     application.state.gate = gate
     application.middleware("http")(telemetry.middleware)
 
+    @application.exception_handler(RequestValidationError)
+    async def invalid_input(_: Request, error: RequestValidationError):
+        # Validation details include raw input and arbitrary field names.
+        return JSONResponse(status_code=422, content={"detail": "INVALID_INPUT"})
+
+    @application.exception_handler(SQLAlchemyError)
+    async def store_unavailable(_: Request, error: SQLAlchemyError):
+        return JSONResponse(status_code=503, content={"detail": "STORE_UNAVAILABLE"})
+
     @application.exception_handler(DomainError)
     async def domain_error(_: Request, error: DomainError):
         return JSONResponse(
-            status_code=error.status_code, content={"detail": error.code}
+            status_code=error.status_code,
+            content={"detail": error.code},
+            headers={"Retry-After": "60"} if error.code == "LOGIN_THROTTLED" else None,
         )
 
     def current_user(
@@ -162,11 +196,11 @@ def create_app(
                 credentials.credentials,
                 secret,
                 algorithms=["HS256"],
-                options={"require": ["exp", "sub", "iat"]},
+                options={"require": ["exp", "sub", "iat", "ver"]},
                 audience="helpdesk-agent",
                 issuer="helpdesk-agent",
             )
-            user = store.get_user(claims["sub"])
+            user = store.get_user(claims["sub"], session_version=claims["ver"])
             if user is None:
                 raise failure
             return user
@@ -180,6 +214,12 @@ def create_app(
     def health() -> dict[str, str]:
         return {"status": "ok", "service": "helpdesk-agent"}
 
+    @application.get("/readyz", include_in_schema=False)
+    def ready():
+        if not store.ready() or not resources.ready():
+            return JSONResponse(status_code=503, content={"status": "unavailable"})
+        return {"status": "ready"}
+
     @application.get("/", include_in_schema=False)
     def home():
         built = ROOT / "frontend" / "dist" / "index.html"
@@ -192,27 +232,41 @@ def create_app(
 
     @application.get("/api/info")
     def info():
+        public = {
+            "ai_mode": settings.ai_mode,
+            "demo": settings.demo,
+            "version": application.version,
+        }
+        if not settings.demo:
+            return public
         return {
-            "ai_mode": os.getenv("AI_MODE", "fake"),
+            **public,
             "database": store.engine.dialect.name,
             "model": os.getenv("OPENAI_MODEL")
             if os.getenv("AI_MODE") == "langchain"
             else None,
             "redis": resources.client is not None,
             "mq": bool(os.getenv("RABBITMQ_URL")),
-            "version": "1.0.0",
             "strategies": ["single", "multi", "fixed"],
         }
 
     @application.post("/auth/login")
-    def login(body: LoginInput):
-        user = store.authenticate(body.username, body.password)
-        if user is None:
+    def login(body: LoginInput, request: Request):
+        name = body.username.strip().lower()
+        resources.login_limit(
+            name, request.client.host if request.client else "unknown"
+        )
+        if not settings.demo and not name.isascii():
             raise HTTPException(401, "INVALID_CREDENTIALS")
+        auth = store.authenticate(name, body.password, with_version=True)
+        if auth is None:
+            raise HTTPException(401, "INVALID_CREDENTIALS")
+        user, session_version = auth
         now = datetime.now(UTC)
         token = jwt.encode(
             {
                 "sub": user["id"],
+                "ver": session_version,
                 "iat": now,
                 "exp": now + timedelta(hours=2),
                 "aud": "helpdesk-agent",
@@ -321,24 +375,42 @@ def create_app(
     def get_job(job_id: str, user: User):
         return store.get_job(user["id"], job_id)
 
-    @application.post("/labs/graph/runs", status_code=201)
+    demo_routes = APIRouter()
+
+    @demo_routes.post("/labs/graph/runs", status_code=201)
     def graph_start(body: GraphInput, user: User):
         return graph.start(user["id"], body.message)
 
-    @application.get("/labs/graph/runs/{run_id}")
+    @demo_routes.get("/labs/graph/runs/{run_id}")
     def graph_get(run_id: str, user: User):
         return graph.get(user["id"], run_id)
 
-    @application.post("/labs/graph/runs/{run_id}/resume")
+    @demo_routes.post("/labs/graph/runs/{run_id}/resume")
     def graph_resume(run_id: str, body: GraphDecision, user: User):
         return graph.resume(user["id"], run_id, body.model_dump())
 
+    if settings.demo:
+        application.include_router(demo_routes)
+
     @application.get("/metrics", include_in_schema=False)
-    def metrics():
+    def metrics(
+        credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
+    ):
+        if not settings.demo:
+            if not settings.metrics_token:
+                raise HTTPException(404, "NOT_FOUND")
+            if not credentials or not secrets.compare_digest(
+                credentials.credentials.encode(), settings.metrics_token.encode()
+            ):
+                raise HTTPException(
+                    401, "UNAUTHENTICATED", headers={"WWW-Authenticate": "Bearer"}
+                )
         return Response(telemetry.render(), media_type="text/plain; version=0.0.4")
 
     @application.get("/runtime")
     def runtime(user: User):
+        if not settings.demo and user["role"] != "agent":
+            raise HTTPException(403, "FORBIDDEN")
         return {
             "admission": gate.snapshot(),
             "scope": "single_process",
@@ -352,6 +424,8 @@ def create_app(
 
     @application.post("/ai/draft")
     async def ai_draft(body: AIInput, user: User, request: Request):
+        if settings.ai_mode == "off":
+            raise HTTPException(503, "AI_DISABLED")
         if (body.draft_id is None) != (body.expected_version is None):
             raise HTTPException(422, "DRAFT_ID_AND_VERSION_REQUIRED_TOGETHER")
 
@@ -366,7 +440,11 @@ def create_app(
                 telemetry.active.inc()
                 started = perf_counter()
                 try:
-                    with telemetry.tracer.start_as_current_span("ai.generate"):
+                    with telemetry.tracer.start_as_current_span(
+                        "ai.generate",
+                        record_exception=False,
+                        set_status_on_exception=False,
+                    ):
                         result = await generate_draft(
                             cached,
                             user["id"],
@@ -382,12 +460,14 @@ def create_app(
                     return result
                 finally:
                     telemetry.active.dec()
-                    telemetry.inference.labels(
-                        os.getenv("AI_MODE", "fake"), body.strategy
-                    ).observe(perf_counter() - started)
+                    telemetry.inference.labels(settings.ai_mode, body.strategy).observe(
+                        perf_counter() - started
+                    )
 
         try:
-            with telemetry.tracer.start_as_current_span("ai.request"):
+            with telemetry.tracer.start_as_current_span(
+                "ai.request", record_exception=False, set_status_on_exception=False
+            ):
                 # Watch the entire admission lifecycle: queued disconnects must
                 # release their waiter without ever starting a model request.
                 return await until_disconnect(request, admitted_generation())

@@ -2,5 +2,5 @@
 target-version = "py311"
 
 [tool.pytest.ini_options]
-# Evidence snapshots preserve historical source; collect only the live test suite.
+pythonpath = ["."]
 testpaths = ["tests"]

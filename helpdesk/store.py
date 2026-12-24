@@ -5,6 +5,7 @@ import hashlib
 import json
 from contextlib import contextmanager
 from datetime import UTC, datetime
+from functools import lru_cache
 from uuid import uuid4
 
 from pwdlib import PasswordHash
@@ -23,6 +24,7 @@ from sqlalchemy import (
     case,
     create_engine,
     event,
+    false,
     func,
     insert,
     inspect,
@@ -30,7 +32,10 @@ from sqlalchemy import (
     select,
     update,
 )
-from sqlalchemy.exc import IntegrityError
+from sqlalchemy import (
+    text as sql_text,
+)
+from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
@@ -53,6 +58,8 @@ users = Table(
     Column("password_hash", String(255), nullable=False),
     Column("team_id", String(32), nullable=False),
     Column("role", String(16), nullable=False),
+    Column("session_version", Integer, server_default="1", nullable=False),
+    Column("is_demo", Boolean, server_default=false(), nullable=False),
 )
 drafts = Table(
     "drafts",
@@ -196,16 +203,35 @@ outbox = Table(
 Index("ix_outbox_pending", outbox.c.published_at, outbox.c.available_at)
 
 
+SCHEMA_REVISION = "005_sessions"
+
+
+@lru_cache(maxsize=1)
+def _dummy_hash():
+    return PasswordHash.recommended().hash(uuid4().hex)
+
+
 class Store:
-    def __init__(self, database_url: str):
-        options = {"pool_pre_ping": True}
+    def __init__(self, database_url: str, *, initialize=True):
+        self.managed = not initialize
+        self.password_hash = PasswordHash.recommended()
+        options = {"pool_pre_ping": True, "hide_parameters": True}
         if database_url.startswith("sqlite"):
             options["connect_args"] = {"check_same_thread": False, "timeout": 30}
             if database_url in ("sqlite://", "sqlite:///:memory:"):
                 options["poolclass"] = StaticPool
         elif database_url.startswith("mysql"):
             # Read results committed while waiting for another transaction's lock.
-            options["isolation_level"] = "READ COMMITTED"
+            options.update(
+                isolation_level="READ COMMITTED",
+                pool_timeout=3,
+                pool_recycle=1200,
+                connect_args={
+                    "connect_timeout": 3,
+                    "read_timeout": 8,
+                    "write_timeout": 8,
+                },
+            )
         self.engine = create_engine(database_url, **options)
         if self.engine.dialect.name == "sqlite":
 
@@ -213,7 +239,18 @@ class Store:
             def configure_sqlite(connection, _):
                 connection.execute("PRAGMA foreign_keys=ON")
 
+        if not initialize:
+            return
         metadata.create_all(self.engine)
+        required = {"is_demo", "session_version"}
+        if not required.issubset(
+            {c["name"] for c in inspect(self.engine).get_columns("users")}
+        ) or "assignee_id" not in {
+            c["name"] for c in inspect(self.engine).get_columns("tickets")
+        }:
+            raise RuntimeError(
+                "Older schema detected. Back up and run alembic upgrade head first."
+            )
         if "updated_at" not in {
             c["name"] for c in inspect(self.engine).get_columns("drafts")
         }:
@@ -228,7 +265,26 @@ class Store:
         # v0.1 databases already have tickets: create_all does not add new indexes.
         for index in tickets.indexes:
             index.create(self.engine, checkfirst=True)
-        self.password_hash = PasswordHash.recommended()
+
+    def ready(self):
+        try:
+            with self.engine.connect() as c:
+                if not self.managed:
+                    return c.scalar(sql_text("SELECT 1")) == 1
+                current = (
+                    c.execute(sql_text("SELECT version_num FROM alembic_version"))
+                    .scalars()
+                    .all()
+                )
+                return (
+                    current == [SCHEMA_REVISION]
+                    and c.scalar(
+                        select(users.c.id).where(users.c.is_demo.is_(True)).limit(1)
+                    )
+                    is None
+                )
+        except SQLAlchemyError:
+            return False
 
     @contextmanager
     def _write(self):
@@ -238,14 +294,22 @@ class Store:
                 session.connection().exec_driver_sql("BEGIN IMMEDIATE")
             yield session
 
-    @staticmethod
-    def _user(session, user_id, *, expected_scope=None, lock=False):
+    def _user(
+        self, session, user_id, *, expected_scope=None, lock=False, session_version=None
+    ):
         query = select(users).where(users.c.id == user_id)
         if lock or expected_scope is not None:
             # A role change must serialize with the final short AI write.
             query = query.with_for_update()
         row = session.execute(query).mappings().first()
-        if row is None:
+        if (
+            row is None
+            or (self.managed and row["is_demo"])
+            or (
+                session_version is not None
+                and session_version != row["session_version"]
+            )
+        ):
             raise DomainError(401, "UNAUTHENTICATED")
         if (
             expected_scope is not None
@@ -353,6 +417,8 @@ class Store:
         }
 
     def seed_demo(self, password: str):
+        if self.managed:
+            raise RuntimeError("Demo seeding disabled on managed databases")
         if not isinstance(password, str) or len(password) < 8:
             raise DomainError(422, "DEMO_PASSWORD_TOO_SHORT")
         accounts = [
@@ -411,6 +477,7 @@ class Store:
                             team_id=team_id,
                             role=role,
                             password_hash=password_hash,
+                            is_demo=True,
                         )
                     )
             for document_id, title, team_id, text in samples:
@@ -429,23 +496,28 @@ class Store:
                         )
                     )
 
-    def authenticate(self, username, password):
+    def authenticate(self, username, password, *, with_version=False):
         with Session(self.engine) as session:
             row = (
                 session.execute(select(users).where(users.c.username == username))
                 .mappings()
                 .first()
             )
-            if row is None or not self.password_hash.verify(
-                password, row["password_hash"]
-            ):
-                return None
-            return {key: row[key] for key in ("id", "username", "team_id", "role")}
+        # Release the DB connection before spending CPU and RAM on Argon2.
+        digest = row["password_hash"] if row else _dummy_hash()
+        if (
+            not self.password_hash.verify(password, digest)
+            or not row
+            or (self.managed and row["is_demo"])
+        ):
+            return None
+        user = {k: row[k] for k in ("id", "username", "team_id", "role")}
+        return (user, row["session_version"]) if with_version else user
 
-    def get_user(self, user_id):
+    def get_user(self, user_id, *, session_version=None):
         with Session(self.engine) as session:
             try:
-                return self._user(session, user_id)
+                return self._user(session, user_id, session_version=session_version)
             except DomainError:
                 return None
 
