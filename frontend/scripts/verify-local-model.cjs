@@ -4,8 +4,15 @@ const assert = require("node:assert/strict");
 const modelPort = Number(process.argv[2]);
 assert(
   Number.isInteger(modelPort) && modelPort >= 1024 && modelPort <= 65535,
-  "Pass the local OpenAI-compatible model port as the only argument",
+  "Pass the local OpenAI-compatible model port as the first argument",
 );
+
+const extra = process.argv.slice(3);
+assert(
+  [0, 2].includes(extra.length),
+  "Optional: search venv Python and BGE directory",
+);
+const encoder = extra.length ? { python: extra[0], directory: extra[1] } : null;
 
 const { button, waitText, shot, run } = require("./harness.cjs");
 
@@ -57,6 +64,62 @@ run(
       return result;
     }
     const pc = await login(1440, "报修人");
+    const searches = [];
+    let reference;
+    if (encoder) {
+      for (const [query, method, label] of [
+        [
+          "设备突然上不了网，先看哪个网络指示灯？",
+          "hybrid",
+          "语义与关键词检索",
+        ],
+        ["A100 无法联网", "lexical", "关键词检索"],
+      ]) {
+        await pc.getByLabel("故障描述").fill(query);
+        const [response] = await Promise.all([
+          pc.waitForResponse((r) => r.url() === url + "api/manuals/search"),
+          button(pc, "只查手册").click(),
+        ]);
+        assert.equal(response.status(), 200);
+        const answer = await response.json();
+        assert.equal(answer.metrics.model_calls, 0);
+        assert.equal(answer.draft, null);
+        assert.equal(
+          answer.trace.find((t) => t.name === "search_manuals")?.retrieval,
+          method,
+        );
+        assert.equal(answer.sources[0]?.id, "alpha-network");
+        assert(!answer.sources.some((s) => s.id === "beta-printer"));
+        await pc
+          .locator(".evidence")
+          .getByText(label, { exact: true })
+          .waitFor();
+        if (method === "hybrid") {
+          assert.equal(answer.sources[0].retrieval, "semantic");
+          await button(pc, "查看匹配原文 ↓").click();
+          await waitText(pc, "语义匹配");
+          await shot(pc, "model-hybrid");
+        }
+        searches.push({
+          method,
+          model_calls: answer.metrics.model_calls,
+          first: answer.sources[0].id,
+        });
+      }
+      const advice = await generate(
+        pc,
+        "设备突然上不了网，应该检查哪个指示灯？只要手册原句，不要起草。",
+      );
+      assert.equal(advice.draft, null);
+      assert.equal(
+        advice.trace.find((t) => t.name === "search_manuals")?.retrieval,
+        "hybrid",
+      );
+      assert.equal(advice.citations[0]?.source_id, "alpha-network");
+      assert(advice.citations[0].quote.includes("网络指示灯"));
+      await pc.locator(".evidence blockquote").last().waitFor();
+      reference = steps.pop();
+    }
     await pc.locator(".memory-panel summary").click();
     await pc.getByLabel("暂存需要追问的描述").check();
     const first = await generate(
@@ -114,6 +177,7 @@ run(
     console.log(
       JSON.stringify({
         steps,
+        ...(encoder ? { searches, reference } : {}),
         confirms,
         resolved: true,
         history: true,
@@ -121,5 +185,5 @@ run(
       }),
     );
   },
-  { modelPort },
+  { modelPort, encoder },
 );

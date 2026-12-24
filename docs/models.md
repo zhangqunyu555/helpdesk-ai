@@ -29,8 +29,8 @@ DESK_CHROME=chrome node frontend/scripts/verify-local-model.cjs 50501
 .venv/bin/python scripts/local_demo.py --model-port 50501
 ```
 
-1. 选「报修人」。展开「我的报修记忆」，勾选暂存。输入“ A100 无法联网，网络灯一直闪烁。帮我报修，地点还没确定。”。应先收到地点追问，右侧没有草稿。
-2. 在另一窗口以同一身份进入，勾选继续上次报修。补充“地点已确认，在二楼会议室。请补齐草稿，并引用手册关于网络指示灯的原句。”。核对设备、地点、引用和实际调用次数。点击确认前仍无工单。
+1. 选「报修人」。展开「我的报修记忆」，勾选暂存。输入“A100 无法联网，网络灯一直闪烁。帮我报修，地点还没确定。”应先收到地点追问，右侧没有草稿。
+2. 在另一窗口以同一身份进入，勾选继续上次报修。补充“地点已确认，在二楼会议室。请补齐草稿，并引用手册关于网络指示灯的原句。”核对设备、地点、引用和实际调用次数。点击确认前仍无工单。
 3. 处理人接手并填写解决说明。原报修人输入设备代号 `A100` 查维修记录。需要撤回暂存或常用资料时分别清除。退出时在两个终端分别按 Control+C。演示数据随服务退出而清空。
 
 在其他平台可以运行与 `/v1/chat/completions` 兼容、接受模型名 `default_model` 的本地服务。开发集中的旧策略还需要支持原生工具调用。记录模型名、量化、推理实现、参数和机器环境，避免把协议兼容差异归结为模型能力。
@@ -53,6 +53,25 @@ export HF_HUB_OFFLINE=1 TOKENIZERS_PARALLELISM=false
 
 可选语义索引没有打进默认 API 镜像。若自建安装上述依赖的运行环境，在受控环境配置有权读取当前手册的 `DATABASE_URL`，用 `"$PY" -m helpdesk.embeddings --model "$BGE" --output "$SNAPSHOT"` 生成全新目录，再给应用设置 `BGE_MODEL_DIR` 和 `BGE_SNAPSHOT`。索引与模型需以只读方式分发，保护程度与手册相同。切换快照时重启所有相关实例。格式、文件或模型摘要不匹配时会拒绝加载。超过 15 万个片段需要重新评估单进程内存和方案。
 
+### 在网页里比较查手册与生成
+
+终端一的模型保持运行。下列第一条命令启动交互页面，第二条自动运行 Chrome。两种方式选一种。要换模式，先用 Control+C 退出上一条。
+
+```sh
+"$PY" scripts/local_demo.py --model-port 50501 --encoder "$BGE"
+DESK_CHROME=chrome node frontend/scripts/verify-local-model.cjs 50501 "$PY" "$BGE"
+```
+
+页面默认以演示库的少量初始手册为索引来源。指定 `--encoder` 后沿用当前 Python 环境，清除外部模型与索引配置，在临时目录内从头编码当前演示资料。演示期间新发布的资料可走关键词检索，要加入语义快照还需要另行建索引。只指定 `--encoder` 而省略 `--model-port` 时仍能用真实编码器试“只查手册”，生成走演示规则。
+
+|输入|点击|在执行记录或资料中核对|
+|---|---|---|
+|设备突然上不了网，先看哪个网络指示灯？|只查手册|看到“语义与关键词检索”，展开候选可看见“语义匹配”。没有生成调用|
+|A100 无法联网|只查手册|明确型号优先精确匹配。查看“关键词检索”和原文|
+|设备突然上不了网，应该检查哪个指示灯？只要手册原句，不要起草。|生成草稿|真实模型判断为查资料，给出网络指示灯原句，没有保存草稿|
+
+最后一行的按钮是进入起草助手的入口。助手可以决定追问或只读。只查手册的生成调用数为 0，语义检索本身仍会占用编码器算力。
+
 ## 比较两个版本
 
 以下命令使用上面的 `PY` 和 `BGE`。评测要求 Git 历史中有基线提交 `d6ca801`。输出目录必须是新目录。旧版和候选版使用相同题目、同一服务和计分规则。不要同时跑两组，也不要并行跑压测。
@@ -66,6 +85,23 @@ OUT="artifacts/field-$SPLIT"
 "$PY" scripts/field_eval.py --strategy guarded --encoder "$BGE" --port 50501 --tag "$TAG" \
   --split "$SPLIT" --output "$OUT/after"
 "$PY" scripts/field_report.py "$OUT/before" "$OUT/after" --output "$OUT/pair.json"
+```
+
+**重复正式实验时**，每组都重启模型服务，并在开始计时前做一次相同的热身，清除上一组对缓存的影响。示例中的第一条命令结束后可正常中止本机推理进程，重新启动并热身，再运行第二组。以下命令只把固定的测试消息发往本机。
+
+```sh
+curl --noproxy '*' -fsS --max-time 35 http://127.0.0.1:50501/v1/chat/completions \
+  -H 'Content-Type: application/json' \
+  -d '{"model":"default_model","messages":[{"role":"user","content":"只输出 OK"}],"temperature":0,"max_tokens":24}'
+```
+
+保留相同的 `TAG`、`PY`、`BGE` 和题目顺序，可以再做两条开发集对照。一条只关闭向量检索，另一条保持混合检索并改用原生工具策略。都在同一候选版本运行。
+
+```sh
+"$PY" scripts/field_eval.py --strategy guarded --port 50501 --tag "$TAG" \
+  --split dev --output artifacts/guarded-lexical
+"$PY" scripts/field_eval.py --strategy single --encoder "$BGE" --port 50501 --tag "$TAG" \
+  --split dev --output artifacts/single-bge
 ```
 
 - `dev` 包含 72 题，可用 `--limit 3` 做连通性检查。`holdout` 是按设备留出的 288 题。`challenge` 是另外 48 条不同措辞，使用开发集里的设备。三组单独运行、单独汇报。模板与业务规则有重合，题目公开后应视为回归集。

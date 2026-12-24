@@ -25,6 +25,18 @@ import {
 } from "./DraftRecovery";
 import { ErrorBox, SectionTitle, pretty, useTask } from "./ui";
 import { MemoryPanel, type Choice } from "./MemoryPanel";
+function manualMethod(result: AIResult) {
+  for (const step of result.trace) {
+    if (!step || typeof step !== "object" || !("retrieval" in step)) continue;
+    if (step.retrieval === "hybrid") return "语义与关键词检索";
+    if (step.retrieval === "lexical_fallback")
+      return "语义检索忙，已改用关键词";
+    if (step.retrieval === "scan" || step.retrieval === "lexical")
+      return "关键词检索";
+  }
+  return "";
+}
+
 export function Workbench({
   session,
   info,
@@ -579,7 +591,7 @@ export function Workbench({
               ? "查询手册请将描述缩短到 500 字以内。"
               : dirty && canGenerate
                 ? "请先保存手动修改，再让助手继续完善。"
-                : "只查手册不会调用模型或修改草稿。"}
+                : "只查手册不会调用生成模型或修改草稿。"}
           </p>
           {info?.demo && !message && !draft && !dirty && (
             <div className="example">
@@ -748,6 +760,9 @@ export function Workbench({
           <div className="evidence-grid">
             <div>
               <h3>资料与引用</h3>
+              {result.mode === "retrieval" && (
+                <p className="footnote">{manualMethod(result)}</p>
+              )}
               {result.citations.length > 0 && (
                 <p className="soft-note">
                   回答引用了 {result.citations.length}{" "}
@@ -764,10 +779,13 @@ export function Workbench({
                       {source.title || source.id}{" "}
                       {source.version ? `· v${source.version}` : ""}
                     </summary>
-                    {source.matched_terms?.length ? (
+                    {source.retrieval === "semantic" ||
+                    source.matched_terms?.length ? (
                       <p className="footnote">
-                        匹配 {source.matched_terms.join("、")} · 片段第{" "}
-                        {(source.excerpt_start ?? 0) + 1} 至{" "}
+                        {source.retrieval === "semantic"
+                          ? "语义匹配"
+                          : "匹配 " + source.matched_terms?.join("、")}{" "}
+                        · 片段第 {(source.excerpt_start ?? 0) + 1} 至{" "}
                         {source.excerpt_end} 字
                       </p>
                     ) : null}
@@ -813,7 +831,7 @@ export function Workbench({
                 </div>
                 <div>
                   <strong>{result.metrics.model_calls ?? "未计量"}</strong>
-                  <span>模型调用</span>
+                  <span>生成调用</span>
                 </div>
                 <div>
                   <strong>{result.metrics.tool_calls ?? "未计量"}</strong>
@@ -824,7 +842,7 @@ export function Workbench({
                 {result.usage
                   ? `Token：输入 ${result.usage.input_tokens} / 输出 ${result.usage.output_tokens} / 合计 ${result.usage.total_tokens}`
                   : result.mode === "retrieval"
-                    ? "本次只查授权资料，没有调用模型或修改草稿。"
+                    ? "本次只查授权资料，没有调用生成模型或修改草稿。"
                     : result.mode === "fake"
                       ? "模拟模式未调用真实模型，没有真实 Token 成本。"
                       : "供应商未提供完整 Token 用量，不推算成本。"}

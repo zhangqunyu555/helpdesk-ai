@@ -34,6 +34,8 @@ run(async (browser, url) => {
   assert(await button(q, "生成草稿 ↗").isDisabled());
   await button(q, "只查手册").click();
   await waitText(q, "找到 1 份候选手册");
+  await waitText(q, "关键词检索");
+  await waitText(q, "没有调用生成模型");
   assert.equal(
     await q.getByLabel("故障详情").inputValue(),
     "尚未保存的现场记录",

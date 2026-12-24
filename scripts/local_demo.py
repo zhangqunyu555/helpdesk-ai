@@ -49,6 +49,16 @@ def configure_demo(temp, *, model_port=None):
         )
 
 
+def demo_index(store, temp, directory):
+    """Encode only the seeded demo. Never attach a production snapshot to demo IDs."""
+    from helpdesk.embeddings import BGE, Index, build, pages
+
+    encoder = BGE(directory)
+    target = Path(temp) / "manuals"
+    build(pages(store.engine), encoder, target)
+    return Index(encoder, target)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
@@ -59,13 +69,22 @@ def main():
         type=int,
         help="Opt in to a trusted OpenAI-compatible model on 127.0.0.1",
     )
+    parser.add_argument(
+        "--encoder",
+        type=Path,
+        help="Local BGE model folder. Run using Python with requirements-semantic.txt.",
+    )
     args = parser.parse_args()
+    if args.encoder is not None:
+        args.encoder = args.encoder.resolve()
+        if not (args.encoder / "model.safetensors").is_file():
+            parser.error("--encoder needs a local model.safetensors")
     if not 0 <= args.port <= 65535:
         parser.error("invalid port")
     if not (ROOT / "frontend/dist/index.html").is_file():
         parser.error("first build the client with npm --prefix frontend run build")
     python = ROOT / ".venv/bin/python"
-    if Path(sys.prefix) != ROOT / ".venv" and python.is_file():
+    if not args.encoder and Path(sys.prefix) != ROOT / ".venv" and python.is_file():
         os.execv(
             str(python),
             [str(python), "-B", str(Path(__file__).resolve()), *sys.argv[1:]],
@@ -76,6 +95,13 @@ def main():
 
         from main import app
 
+        if args.encoder:
+            os.environ.update(
+                HF_HUB_OFFLINE="1",
+                TOKENIZERS_PARALLELISM="false",
+                TRANSFORMERS_OFFLINE="1",
+            )
+            app.state.store.semantic = demo_index(app.state.store, temp, args.encoder)
         with socket.socket() as sock:
             sock.bind(("127.0.0.1", args.port))
             server = uvicorn.Server(
@@ -87,6 +113,7 @@ def main():
             print(
                 "临时 SQLite · "
                 + ("本机推理" if args.model_port else "模拟模型")
+                + (" · 语义与关键词检索" if args.encoder else " · 关键词检索")
                 + " · 退出后清空。按 Control+C 结束。",
                 flush=True,
             )

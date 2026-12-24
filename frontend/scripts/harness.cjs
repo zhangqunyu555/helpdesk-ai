@@ -17,12 +17,13 @@ const shot = async (p, file) => {
       animations: "disabled",
     });
 };
-async function run(test, { modelPort } = {}) {
+async function run(test, { modelPort, encoder } = {}) {
   const server = spawn(
-    path.join(root, ".venv/bin/python"),
+    encoder?.python || path.join(root, ".venv/bin/python"),
     [
       "-B",
       "scripts/local_demo.py",
+      ...(encoder ? ["--encoder", encoder.directory] : []),
       ...(modelPort === undefined ? [] : ["--model-port", String(modelPort)]),
     ],
     { cwd: root, stdio: ["ignore", "pipe", "inherit"] },
@@ -32,6 +33,7 @@ async function run(test, { modelPort } = {}) {
     lines.on("line", (s) => {
       if (s.startsWith("http://127.0.0.1:")) resolve(s);
     });
+    server.on("error", reject);
     server.on("exit", () => reject(new Error("demo exited before listening")));
   });
 

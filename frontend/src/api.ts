@@ -31,6 +31,7 @@ export type Source = {
   title?: string;
   version?: number;
   excerpt?: string;
+  retrieval?: string;
   matched_terms?: string[];
   excerpt_start?: number;
   excerpt_end?: number;

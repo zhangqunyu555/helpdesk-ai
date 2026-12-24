@@ -4,6 +4,7 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 
@@ -40,3 +41,34 @@ def test_demo_local_provider_is_explicit_and_loopback_only(tmp_path):
         assert url == (f"http://127.0.0.1:{port}/v1" if port else None)
         assert not any(rest)
         assert (key == "local-only") if port else (key is None)
+
+
+def test_demo_index_uses_only_the_disposable_store_and_temp_folder(
+    monkeypatch, tmp_path
+):
+    from helpdesk import embeddings
+    from helpdesk.store import Store
+    from scripts.local_demo import demo_index
+
+    # Do not depend on torch, numpy or any weights in the standard test run.
+    seen = []
+    encoder = object()
+    monkeypatch.setattr(embeddings, "BGE", lambda model: encoder)
+    monkeypatch.setattr(
+        embeddings, "build", lambda pages, *_: seen.extend(row["id"] for row in pages)
+    )
+    monkeypatch.setattr(embeddings, "Index", lambda *args: args)
+    monkeypatch.setenv("BGE_SNAPSHOT", str(tmp_path / "never-use"))
+    monkeypatch.setenv("DATABASE_URL", "unrelated")
+    store = Store(f"sqlite:///{tmp_path}/desk.db")
+    try:
+        store.seed_demo("synthetic-only")
+        with tempfile.TemporaryDirectory(dir=tmp_path) as temp:
+            assert demo_index(store, temp, tmp_path / "model") == (
+                encoder,
+                Path(temp) / "manuals",
+            )
+            assert "alpha-network" in seen and "beta-printer" in seen
+        assert not (tmp_path / "never-use").exists()
+    finally:
+        store.engine.dispose()
