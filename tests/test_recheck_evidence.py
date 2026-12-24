@@ -164,3 +164,9 @@ def test_retrieval_comparison_rejects_planner_or_model_changes():
     check_revision_pair("field-rerun-challenge", left, right)
     with pytest.raises(ValueError):
         check_revision_pair("field-rerun-holdout", left, right)
+    with pytest.raises(ValueError):
+        check_revision_pair(
+            "field-rerun-transfer",
+            base,
+            {**candidate, "app": {"guarded.py": "new", "embeddings.py": "B"}},
+        )

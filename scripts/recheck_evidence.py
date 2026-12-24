@@ -278,7 +278,7 @@ def check_revision_pair(group, left, right):
     if group == "field-transfer":
         check(changed == {"embeddings.py"})
     else:
-        check("guarded.py" in changed and changed <= {"guarded.py", "embeddings.py"})
+        check(changed == {"guarded.py"})
 
 
 def reproduce(folder, names):
