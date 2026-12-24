@@ -65,6 +65,12 @@ def verify_run(folder):
                 item
                 == {f"p{p}": percentile([r[key] for r in rows], p) for p in (50, 95)}
             )
+    elif name == "continuation":
+        from scripts.continuation import audit
+
+        check(summary["cases"] == 30 and summary["mode"] == "local-model")
+        check(summary["processes"] == 2 and summary["synthetic"])
+        audit(read("rows"), summary)
     elif name.startswith("draft-replay-"):
         from scripts.draft_replay import validate
 
