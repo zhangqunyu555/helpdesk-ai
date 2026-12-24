@@ -124,8 +124,28 @@ run(async (browser, url) => {
   await staff
     .getByLabel("手册正文")
     .fill("故障 E17 需要记录设备编号和时间，联系网络组确认。");
+  // Lose the first status read, then simulate this job falling outside the
+  // recent list. A read by ID must recover the real result without a new POST.
+  let probes = 0,
+    imports = 0,
+    lookup = false;
+  staff.on("request", (req) => {
+    if (req.url().endsWith("/documents/imports") && req.method() === "POST")
+      imports++;
+    if (new URL(req.url()).pathname.startsWith("/jobs/")) lookup = true;
+  });
+  await staff.route("**/jobs", (route) =>
+    ++probes === 1
+      ? route.abort("connectionreset")
+      : route.fulfill({ json: [] }),
+  );
   await button(staff, "提交发布").click();
   await waitText(staff, "发布完成");
+  assert.equal(imports, 1);
+  assert(probes >= 2 && lookup);
+  await staff.unroute("**/jobs");
+  await button(staff, "刷新手册").click();
+  await staff.locator(".job").filter({ hasText: "会议终端联网指南" }).waitFor();
   await shot(staff, "manuals");
   await button(mobile, "新建报修").click();
   await mobile
@@ -136,8 +156,22 @@ run(async (browser, url) => {
   await fit(mobile);
   await button(staff, "编辑会议终端联网指南").click();
   await staff.getByLabel("手册正文").fill("更新后的 E17 说明。");
+  let unavailable = 0;
+  await staff.route("**/jobs", (route) => {
+    unavailable++;
+    return route.fulfill({
+      status: 503,
+      json: { detail: "STORE_UNAVAILABLE" },
+    });
+  });
   await button(staff, "提交发布").click();
+  await waitText(staff, "避免重复提交");
+  assert.equal(unavailable, 4);
+  await staff.unroute("**/jobs");
+  await button(staff, "刷新手册").click();
   await waitText(staff, "v2 发布完成");
+  assert.equal(imports, 2);
+  assert.equal(await staff.getByText(/避免重复提交/).count(), 0);
   await button(mobile, "确认创建工单").click();
   await waitText(mobile, "引用内容已更新");
   await fit(mobile);
@@ -146,7 +180,7 @@ run(async (browser, url) => {
   assert.equal(await staff.getByText(issue).count(), 0);
   assert.deepEqual(errors, []);
   console.log(
-    "PASS  Desktop and mobile: scoped queues, competing claims, resolution, reopen, release, search, manual publication, stale citation and logout",
+    "PASS  Desktop and mobile: scoped queues, competing claims, resolution, reopen, release, search, job status recovery, stale citation and logout",
   );
 }).catch((e) => {
   console.error(e);

@@ -52,6 +52,14 @@ make down
 | `AI_SOURCE_CHANGED` | 来源换版、不可见或无法原样匹配。重新查询并生成，或人工核实后修改保存。拒绝确认不会消耗这次建单的请求号 |
 | 请求编号已知 | 在应用日志用请求编号精确检索。时间线保留成功写入的请求编号，重试会产生新的 HTTP 编号 |
 
+### 接口已经就绪，为什么手册还在排队？
+
+`/readyz` 检查 API 到 MySQL 和 Redis 的路径。消息队列断开时，接口仍能把任务写入 MySQL 并返回 202。后台进程有单独的连接和重试计时，连续失败时依次等待 2、4、8、16 和 30 秒，之后每次最多等待 30 秒，另加连接尝试本身的耗时。
+
+1. 在浏览器「发布记录」核对任务和版本。网络中断或服务端出错时，页面最多自动重查 3 次。最近 100 条里找不到刚提交的任务时，页面会按任务 ID 核对。状态仍然未知时点「刷新手册」，不要再次发布。
+2. 对照 `docker compose logs --tail=30 worker` 中的 `retry_in_seconds`、`published`、`consumed` 和下方积压指标。收到 202 只代表任务已保存。确认对应任务进入 `completed`，再用同一团队的报修人账号搜索该版本。
+3. 在独立环境运行 `make stack-browser`。脚本会在数据库恢复后提交一份新手册，逐项检查任务完成、旧版资料保留和搜索结果，最后让另一团队通过浏览器跑一遍正常流程。此命令需要 Docker、Node.js 和 Chrome。
+
 应用层对请求体设置 1 MiB 上限，手册正文限制 5 万字符。HTTP 日志保留方法、路由模板、请求编号、状态和耗时，不写请求体、查询值和 Authorization。参数错误统一返回 `INVALID_INPUT`。详见 [FastAPI 异常处理文档](https://fastapi.tiangolo.com/tutorial/handling-errors/) 和 [OWASP 日志建议](https://cheatsheetseries.owasp.org/cheatsheets/Logging_Cheat_Sheet.html)。若接入代理、客户端追踪或额外日志服务，应独立检查这些组件如何记录数据。
 
 ## 看指标

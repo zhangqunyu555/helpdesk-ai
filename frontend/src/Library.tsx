@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import {
   api,
+  ApiError,
   jsonBody,
   type Document,
   type Job,
@@ -48,6 +49,7 @@ export function Library({
   const [original, setOriginal] = useState<Edit>(blank);
   const [notice, setNotice] = useState("");
   const [jobs, setJobs] = useState<Job[]>([]);
+  const [jobError, setJobError] = useState("");
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
   const [lastJob, setLastJob] = useState("");
@@ -115,12 +117,27 @@ export function Library({
     const ac = new AbortController();
     let timer: number | undefined;
     let delay = 900;
+    let failures = 0;
+    function schedule() {
+      timer = window.setTimeout(poll, delay);
+      delay = Math.min(8000, delay * 1.6);
+    }
     async function poll() {
       try {
         const items = await api<Job[]>("/jobs", token, { signal: ac.signal });
         if (ac.signal.aborted) return;
+        // Team history is bounded. A newer batch can push our job off the list.
+        let item = items.find((x) => x.id === lastJob);
+        if (lastJob && !item) {
+          item = await api<Job>("/jobs/" + encodeURIComponent(lastJob), token, {
+            signal: ac.signal,
+          });
+          if (ac.signal.aborted) return;
+          items.unshift(item);
+        }
+        failures = 0;
+        setJobError("");
         setJobs(items);
-        const item = items.find((x) => x.id === lastJob);
         if (item && item.status !== "queued") {
           setLastJob("");
           setNotice(
@@ -138,12 +155,20 @@ export function Library({
           refresh();
           return;
         }
-        if (items.some((j) => j.status === "queued")) {
-          timer = window.setTimeout(poll, delay);
-          delay = Math.min(8000, delay * 1.6);
+        if (items.some((j) => j.status === "queued")) schedule();
+      } catch (e) {
+        if (ac.signal.aborted) return;
+        const transient = !(e instanceof ApiError) || e.status >= 500;
+        if (transient && ++failures <= 3) {
+          setJobError("发布状态暂时不可用，正在重新查询。");
+          schedule();
+          return;
         }
-      } catch {
-        if (!ac.signal.aborted) setError("无法读取发布任务，请刷新重试。");
+        setJobError(
+          transient
+            ? "无法读取发布状态，请点刷新手册核对结果，避免重复提交。"
+            : e.message,
+        );
       }
     }
     void poll();
@@ -388,6 +413,7 @@ export function Library({
                 </span>
                 <h2>发布记录</h2>
               </div>
+              <ErrorBox error={jobError} />
               {info?.demo && (
                 <p className="footnote">
                   {info.local_worker

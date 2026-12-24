@@ -356,6 +356,33 @@ def drill(compose, metrics_token, *, browser=False):
     eventually(ready)
     assert len(call(ticket + "/timeline", request)["events"]) == 4
     assert len(call("/documents", request)) == 1
+    # API readiness only proves a usable DB and Redis. The worker has its own
+    # connection pool and retry clock. Exercise a fresh write before the UI drill.
+    started = time.monotonic()
+    fresh = call(
+        "/documents/imports",
+        staff,
+        {"title": "Recovery guide K531", "text": "K531 记录重启时间和状态。"},
+        code=202,
+    )
+
+    def published():
+        state = call("/jobs/" + fresh["id"], staff)["status"]
+        assert state in ("queued", "completed"), state
+        return state == "completed"
+
+    eventually(published, timeout=90)
+    assert {item["id"] for item in call("/documents", request)} == {
+        job["doc_id"],
+        fresh["doc_id"],
+    }
+    recovered = call("/api/manuals/search", request, {"query": "K531"})
+    assert recovered["sources"][0]["id"] == fresh["doc_id"]
+    print(
+        "PASS  fresh publish and search after MySQL recovery "
+        f"({time.monotonic() - started:.2f}s from submit to observed search)",
+        flush=True,
+    )
     compose(
         "exec",
         "-T",
