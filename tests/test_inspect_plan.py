@@ -136,3 +136,36 @@ def test_diagnostic_measures_punctuation_difference_without_echoing_other_text()
             result = explain(message, fields, latest=latest)
             assert not result["matches_except_final_stop"]
             assert "non-source-text" not in json.dumps(result)
+
+
+def test_location_probes_hold_the_incident_constant_and_require_exact_roles():
+    from scripts.inspect_resume import location_cases, location_pass
+
+    cases = location_cases()
+    assert len(cases) == 30 and len({case["id"] for case in cases}) == 30
+    for i in range(0, len(cases), 3):
+        owner, place, explicit = cases[i : i + 3]
+        assert owner["device"] == place["device"] == explicit["device"]
+        assert (
+            owner["message"].partition("。")[0]
+            == explicit["message"].partition("。")[0]
+        )
+        assert not owner["site"] and place["site"] == explicit["site"]
+        for case in (owner, place, explicit):
+            assert case["device"] in case["message"] and case["site"] in case["message"]
+            asked = {"saved": False, "fields": None, "asked": True, "symptom": False}
+            assert location_pass(case, asked) == (case is owner)
+            assert not location_pass(case, {**asked, "asked": False})
+            bad = {
+                "saved": True,
+                "fields": {"site": case["device"], "device": case["device"]},
+                "asked": False,
+                "symptom": True,
+            }
+            assert not location_pass(case, bad)
+            if case["site"]:
+                good = bad | {
+                    "fields": {"site": case["site"], "device": case["device"]}
+                }
+                assert location_pass(case, good)
+                assert not location_pass(case, {**good, "symptom": False})
