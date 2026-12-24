@@ -28,9 +28,10 @@ from sqlalchemy.exc import IntegrityError, SQLAlchemyError
 from sqlalchemy.orm import Session
 from sqlalchemy.pool import StaticPool
 
-from helpdesk import manual_index, memory, queue_counts
+from helpdesk import manual_index, memory, queue_counts, semantic
 from helpdesk.errors import DomainError
 from helpdesk.observability import request_id
+from helpdesk.retrieval import query_terms
 from helpdesk.schema import (
     document_heads,
     documents,
@@ -56,6 +57,7 @@ def _dummy_hash():
 class Store:
     def __init__(self, database_url: str, *, initialize=True):
         self.memory = memory.MemoryStore(self)
+        self.semantic = None
         self.managed = not initialize
         self.password_hash = PasswordHash.recommended()
         options = {"pool_pre_ping": True, "hide_parameters": True}
@@ -821,9 +823,31 @@ class Store:
             return dict(row)
 
     def search_manuals(self, uid, query):
+        return self.find_manuals(uid, query)[0]
+
+    def find_manuals(self, uid, query):
+        suggestions = []
+        method = "lexical"
+        scope = None
+        # Do not replace precise error codes or models with plausible neighbors.
+        if self.semantic is not None and not query_terms(query)[1]:
+            with Session(self.engine) as session:
+                user = self._user(session, uid)
+                scope = user["team_id"], user["role"]
+            suggestions = self.semantic.candidates(user["team_id"], query)
+            if suggestions is None:
+                method = "lexical_fallback"
         with Session(self.engine) as session:
             user = self._user(session, uid)
-            return manual_index.search(session, user["team_id"], query)
+            if scope and (user["team_id"], user["role"]) != scope:
+                raise DomainError(403, "AI_SCOPE_CHANGED")
+            lexical = manual_index.search(session, user["team_id"], query)
+            if suggestions:
+                result = semantic.merge(session, user["team_id"], lexical, suggestions)
+                return result, "hybrid" if any(
+                    s.get("retrieval") == "semantic" for s in result
+                ) else "lexical"
+            return lexical, method
 
     def list_documents(self, uid):
         with Session(self.engine) as session:

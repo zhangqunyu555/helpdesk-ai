@@ -19,3 +19,6 @@ os.environ["PYTHON_DOTENV_DISABLED"] = "1"
 os.environ["RABBITMQ_URL"] = ""
 os.environ["LANGSMITH_TRACING"] = "false"
 os.environ["LANGCHAIN_TRACING_V2"] = "false"
+
+os.environ.pop("BGE_MODEL_DIR", None)
+os.environ.pop("BGE_SNAPSHOT", None)

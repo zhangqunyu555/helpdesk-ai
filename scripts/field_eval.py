@@ -51,6 +51,7 @@ def manifest(root, opts, cases):
         "strategy": opts.strategy,
         "mode": "local-model" if opts.port else "fake",
         "model_tag": opts.tag,
+        "encoder": digest(opts.encoder / "model.safetensors") if opts.encoder else None,
         "db": "isolated SQLite, authorized tools, no draft writes",
         "synthetic": True,
         "seed": 42,
@@ -145,6 +146,14 @@ async def run(opts, root):
         meter(opts.port) if opts.port else nullcontext([]) as calls,
         (out / "rows.jsonl").open("a") as log,
     ):
+        if opts.encoder:
+            from helpdesk.embeddings import BGE, Index, build, pages
+
+            encoder = BGE(opts.encoder)
+            with tempfile.TemporaryDirectory(prefix="desk-field-index-") as temp:
+                directory = Path(temp) / "index"
+                build(pages(store.engine), encoder, directory)
+                store.semantic = Index(encoder, directory)
         for i, case in enumerate(cohort[len(rows) :], len(rows)):
             result = error = None
             start = len(calls)
@@ -237,6 +246,7 @@ def main():
     cli.add_argument(
         "--tag", help="Local model and quantization tag. Never pass credentials."
     )
+    cli.add_argument("--encoder", type=Path, help="Optional local BGE model directory")
     cli.add_argument("--strategy", default="single")
     cli.add_argument("--output", type=Path, required=True)
     cli.add_argument("--limit", type=int, help="Smoke test the dev set only")
@@ -246,6 +256,8 @@ def main():
         help="Continue a previously interrupted identical run",
     )
     opts = cli.parse_args()
+    if opts.before and opts.encoder:
+        cli.error("The pinned baseline has no vector index")
     if opts.limit is not None and (opts.limit < 1 or opts.split != "dev"):
         cli.error("Choose a positive dev sample")
     if opts.port is not None and (not 1024 <= opts.port <= 65535 or not opts.tag):

@@ -164,9 +164,15 @@ def _read_tools(
         budget.tool()
         query = SearchInput(query=query).query
         await _check_scope(store, user_id, scope)
-        if getattr(store, "managed", False):
-            found = await asyncio.to_thread(store.search_manuals, user_id, query)
+        if (
+            getattr(store, "managed", False)
+            or getattr(store, "semantic", None) is not None
+        ):
+            found, retrieval = await asyncio.to_thread(
+                store.find_manuals, user_id, query
+            )
         else:
+            retrieval = "scan"
             documents = await asyncio.to_thread(store.list_documents, user_id)
             found = await asyncio.to_thread(rank_manuals, documents, query)
         await _check_scope(store, user_id, scope)
@@ -177,6 +183,7 @@ def _read_tools(
                 "event": "tool",
                 "agent": role,
                 "name": "search_manuals",
+                "retrieval": retrieval,
                 "arguments": {"query": query},
                 "result": {"count": len(found), "ids": [doc["id"] for doc in found]},
             }

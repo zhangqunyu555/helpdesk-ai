@@ -30,6 +30,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from helpdesk.ai_service import SearchInput, generate_draft, search_references
 from helpdesk.body_limit import BodyLimit
 from helpdesk.config import Settings
+from helpdesk.embeddings import configured as semantic_index
 from helpdesk.graph_lab import GraphLab
 from helpdesk.jobs import backlog
 from helpdesk.memory import REVISION, Device, Kind, MemoryUse, Profile
@@ -129,6 +130,7 @@ def create_app(
         settings.database_url or f"sqlite:///{data_dir / 'helpdesk.db'}",
         initialize=settings.demo,
     )
+    store.semantic = semantic_index()
     if settings.seed:
         store.seed_demo(demo_password or os.getenv("DEMO_PASSWORD", "DemoPass123!"))
     resources = RedisServices(
