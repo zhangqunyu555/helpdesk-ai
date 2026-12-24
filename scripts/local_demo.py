@@ -4,6 +4,7 @@ import argparse
 import os
 import secrets
 import socket
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -18,6 +19,7 @@ def configure_demo(temp):
         APP_ENV="demo",
         AI_MODE="fake",
         SEED_DEMO="1",
+        DEMO_WORKER="1",
         DEMO_PASSWORD="DemoPass123!",
         DATABASE_URL=f"sqlite:///{temp}/desk.db",
         GRAPH_CHECKPOINT_PATH=f"{temp}/graph.sqlite",
@@ -66,10 +68,21 @@ def main():
             print(
                 "临时 SQLite · 模拟模型 · 退出后清空。按 Control+C 结束。", flush=True
             )
-            try:
-                server.run(sockets=[sock])
-            except KeyboardInterrupt:
-                pass
+            # Only use the temporary SQL queue. Compose uses the real broker worker.
+            with subprocess.Popen(
+                [sys.executable, "-B", "-m", "helpdesk.worker", "--mode", "local"],
+                stdout=subprocess.DEVNULL,
+            ) as worker:
+                try:
+                    server.run(sockets=[sock])
+                except KeyboardInterrupt:
+                    pass
+                finally:
+                    worker.terminate()
+                    try:
+                        worker.wait(timeout=4)
+                    except subprocess.TimeoutExpired:
+                        worker.kill()
 
 
 if __name__ == "__main__":

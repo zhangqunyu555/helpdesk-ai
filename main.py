@@ -247,6 +247,7 @@ def create_app(
             else None,
             "redis": resources.client is not None,
             "mq": bool(os.getenv("RABBITMQ_URL")),
+            "local_worker": os.getenv("DEMO_WORKER") == "1",
             "strategies": ["single", "multi", "fixed"],
         }
 

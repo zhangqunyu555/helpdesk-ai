@@ -1,0 +1,117 @@
+# Local production profile. Data services have no host ports.
+x-runtime: &runtime
+  image: ${DESK_IMAGE:-helpdesk-ai:local}
+  init: true
+  read_only: true
+  tmpfs:
+    - /tmp:rw,nosuid,nodev,size=32m
+  cap_drop: [ALL]
+  security_opt: [no-new-privileges:true]
+  stop_grace_period: 35s
+  logging:
+    driver: json-file
+    options:
+      max-size: "10m"
+      max-file: "3"
+x-store: &store
+  APP_ENV: production
+  DATABASE_URL: mysql+pymysql://desk:${DESK_DB_PASSWORD:?run scripts/init_env.py}@db/helpdesk?charset=utf8mb4
+
+services:
+  db:
+    image: mysql:8.4@sha256:76f0358884cb92d9a086d24e5671c38048d3fef40f2588703d73eb55392d6b69
+    restart: unless-stopped
+    environment:
+      MYSQL_ROOT_PASSWORD: ${DESK_MYSQL_ROOT:?run scripts/init_env.py}
+      MYSQL_DATABASE: helpdesk
+      MYSQL_USER: migrator
+      MYSQL_PASSWORD: ${DESK_MIGRATION_PASSWORD:?run scripts/init_env.py}
+      DESK_DB_PASSWORD: ${DESK_DB_PASSWORD:?run scripts/init_env.py}
+    volumes:
+      - db:/var/lib/mysql
+      - ./deploy/01-runtime-user.sh:/docker-entrypoint-initdb.d/01-runtime-user.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_PASSWORD\" mysql -umigrator -h127.0.0.1 --protocol=TCP helpdesk -e 'SELECT 1'"]
+      interval: 5s
+      start_period: 15s
+      timeout: 4s
+      retries: 20
+  redis:
+    image: redis:7.4-alpine@sha256:892022f9f18c26c92c30e15194d132f90044af87b94a491a75429bbc3982eab1
+    restart: unless-stopped
+    environment:
+      REDISCLI_AUTH: ${DESK_REDIS_PASSWORD:?run scripts/init_env.py}
+    command: ["sh", "-ec", "printf 'requirepass %s\\nappendonly yes\\n' \"$$REDISCLI_AUTH\" | redis-server -"]
+    volumes:
+      - redis:/data
+    healthcheck:
+      test: ["CMD-SHELL", "redis-cli ping | grep -q PONG"]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+  rabbit:
+    image: rabbitmq:4-management-alpine@sha256:8f7cd1fddbfb94b28d6adc956de2f4e6b99f67fe151f04ee97e097e814fb75ab
+    hostname: rabbit
+    restart: unless-stopped
+    environment:
+      RABBITMQ_DEFAULT_USER: desk
+      RABBITMQ_DEFAULT_PASS: ${DESK_MQ_PASSWORD:?run scripts/init_env.py}
+    volumes:
+      - rabbit:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 8s
+      start_period: 10s
+      timeout: 7s
+      retries: 15
+  migrate:
+    <<: *runtime
+    command: ["alembic", "upgrade", "head"]
+    environment:
+      DATABASE_URL: mysql+pymysql://migrator:${DESK_MIGRATION_PASSWORD:?run scripts/init_env.py}@db/helpdesk?charset=utf8mb4
+    depends_on:
+      db:
+        condition: service_healthy
+  api:
+    <<: *runtime
+    build:
+      context: .
+    restart: unless-stopped
+    environment:
+      <<: *store
+      REDIS_URL: redis://:${DESK_REDIS_PASSWORD:?run scripts/init_env.py}@redis:6379/0
+      JWT_SECRET: ${DESK_JWT_SECRET:?run scripts/init_env.py}
+      METRICS_TOKEN: ${DESK_METRICS_TOKEN:-}
+      AI_MODE: ${DESK_AI_MODE:-off}
+      OPENAI_MODEL: ${DESK_OPENAI_MODEL:-}
+      OPENAI_BASE_URL: ${DESK_OPENAI_BASE_URL:-}
+      OPENAI_API_KEY: ${DESK_OPENAI_API_KEY:-}
+    ports:
+      - "127.0.0.1:${DESK_PORT:-8080}:8000"
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/readyz', timeout=5)"]
+      interval: 6s
+      start_period: 12s
+      timeout: 6s
+      retries: 5
+  worker:
+    <<: *runtime
+    restart: unless-stopped
+    command: ["python", "-m", "helpdesk.worker"]
+    environment:
+      <<: *store
+      RABBITMQ_URL: amqp://desk:${DESK_MQ_PASSWORD:?run scripts/init_env.py}@rabbit:5672/%2F
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      rabbit:
+        condition: service_healthy
+volumes:
+  db:
+  redis:
+  rabbit:
