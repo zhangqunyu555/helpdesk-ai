@@ -88,3 +88,45 @@ def test_server_latency_joins_only_known_request_ids_without_raw_logs():
     assert info["outside_app_p95_ms"] == 50
     assert rows[0]["server_ms"] == 2.5
     assert "server_ms" not in rows[-1] and "sensitive" not in str(rows)
+
+
+def test_comparison_pools_raw_samples_and_rejects_an_incomplete_run():
+    from scripts.load_report import combine
+
+    def window(ms, omitted):
+        rows = [
+            {
+                "ms": v,
+                "server_ms": v - 0.2,
+                "route": "search",
+                "status": 200,
+                "ok": True,
+            }
+            for v in ms
+        ]
+        return {
+            "rows": rows,
+            "planned": len(rows) + omitted,
+            "capacity_skips": omitted,
+            "not_sent": omitted,
+            "overall": stats(rows),
+            "completed_flows": 0,
+            "intended_flows": 0,
+            "flows": [],
+            "elapsed_s": 5,
+            "window_s": 5,
+            "peak_inflight": 3,
+            "p95_start_lag_ms": 1,
+        }
+
+    left, right = window([1] * 30, 1), window([400, 2000], 0)
+    merged = combine([left, right])
+    assert merged["all"]["p95_ms"] == 400
+    assert (
+        merged["within_500ms"] == 31
+        and merged["planned"] == 33
+        and merged["capacity_skips"] == 1
+    )
+    left["rows"].pop()
+    with pytest.raises(ValueError):
+        combine([left, right])
