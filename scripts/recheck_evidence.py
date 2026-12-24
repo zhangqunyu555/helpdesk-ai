@@ -117,6 +117,18 @@ def verify_run(folder):
     def read(file):
         return json.loads((folder / (file + ".json")).read_bytes())
 
+    if name.startswith("counts-"):
+        from scripts.counter_cost import BLOCK, REVISIONS, TOTAL, WARM, analyze
+
+        _, scale, side = name.split("-")
+        spec = read("manifest")
+        check(spec["scale"] == scale and spec["revision"] == REVISIONS[side])
+        check(spec["replicas"] == 1 and spec["model"] == "off")
+        check((spec["flow_count"], spec["warm"], spec["block"]) == (TOTAL, WARM, BLOCK))
+        result = analyze(read("rows"), scale, side)
+        check(result == read("summary"))
+        result["manifest"] = {k: v for k, v in spec.items() if k != "application_files"}
+        return result
     if name.startswith(("pair-", "soak-", "gateway-")):
         result = report(folder)
         if name.startswith(("gateway-stress-", "gateway-client-")):
@@ -351,6 +363,8 @@ def validate_pairs(results):
     for label in (
         "pair",
         "pair-standard",
+        "counts-standard",
+        "counts-large",
         "soak-40",
         "gateway-peak",
         "gateway-stress",
