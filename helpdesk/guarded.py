@@ -518,6 +518,12 @@ async def reply(
     if not read_only:
         plan = _align_device(plan, message, existing)
         plan = _confirmed_device(plan, turns)
+        if latest != message:
+            # Compare a complete sentence in the actual user turn. Never
+            # normalize a substring, drop a negation or change a decimal.
+            sentence, stop, _ = latest.strip().partition("。")
+            if sentence and stop and plan.symptom == sentence + ".":
+                plan = plan.model_copy(update={"symptom": sentence + stop})
     issues = [] if read_only else _blockers(plan, message, existing, turns)
     trace.append(
         {

@@ -624,3 +624,42 @@ def test_opted_in_equipment_is_distinct_from_the_persons_actual_message(desk):
         fake = Script({**PLAN, "action": "clarify", "missing": ["symptom"]})
         ask(desk, fake, independent)
         assert json.loads(fake.calls[0][1].content) == {"message": independent}
+
+
+@pytest.mark.parametrize(
+    "raw,extracted,expected",
+    [
+        ("端口指示灯持续橙色。", "端口指示灯持续橙色.", "端口指示灯持续橙色。"),
+        ("温度升至 3.5 度。", "温度升至 3.5 度.", "温度升至 3.5 度。"),
+        ("没有出现断网。", "出现断网.", None),
+        ("温度升至 3.5 度。", "温度升至 35 度.", None),
+        ("指示灯一直亮。", "指示灯一直亮..", None),
+        ("纸张会卡在出纸口！", "纸张会卡在出纸口.", None),
+        ("右边耳机完全没有声音。", "右边耳机没有声音.", None),
+    ],
+)
+def test_context_requires_the_entire_leading_sentence_to_change_its_final_stop(
+    desk, raw, extracted, expected
+):
+    from helpdesk.memory import MemoryUse, Profile
+
+    store, _, _ = desk
+    actor = store.authenticate("alpha-user", "offline-test")
+    saved = store.memory.save(
+        actor,
+        1,
+        Profile(
+            device="X33", area="A114", days=1, expected_revision="empty", consent=True
+        ),
+    )
+    current = raw + "请帮忙写报修草稿。"
+    model = Script({**PLAN, "site": "A114", "symptom": extracted})
+    result = ask(
+        desk, model, current, memory=MemoryUse(profile_revision=saved["revision"])
+    )
+    assert len(model.calls) == 1
+    if expected:
+        assert result["draft"] and result["draft"]["title"] == "X33 · " + expected
+        assert current in result["draft"]["description"]
+    else:
+        assert not result["draft"] and result["blocking_issues"]
