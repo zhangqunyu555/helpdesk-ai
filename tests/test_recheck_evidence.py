@@ -96,3 +96,15 @@ def test_combined_pair_must_compare_the_same_workload():
     ):
         with pytest.raises(ValueError):
             validate_pairs({"combined-before": a, "combined-after": {**b, key: value}})
+
+
+def test_pilot_windows_are_read_from_results_not_fabricated_from_folder_name():
+    from scripts.load_report import pilot_layout
+
+    trial = {f"mixed-10-{i}": {"window_s": 20} for i in (1, 2)}
+    trial.update({f"burst-{i}": {"window_s": 0} for i in (1, 2)})
+    assert pilot_layout(trial) == {"repeat": 2, "window_seconds": 20, "pilot": True}
+    with pytest.raises(ValueError):
+        pilot_layout({**trial, "mixed-10-2": {"window_s": 30}})
+    with pytest.raises(ValueError):
+        pilot_layout({**trial, "burst-4": {"window_s": 0}})

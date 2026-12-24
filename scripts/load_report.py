@@ -128,9 +128,33 @@ def combine(windows):
     }
 
 
-def report(folder):
+def pilot_layout(runs):
+    """Early exploratory manifests predate explicit round and duration fields."""
+    counts = defaultdict(set)
+    durations = set()
+    for key, item in runs.items():
+        label, suffix = key.rsplit("-", 1)
+        counts[label].add(int(suffix))
+        if label != "burst":
+            durations.add(item["window_s"])
+    rounds = counts.get("burst", set())
+    if (
+        not rounds
+        or rounds != set(range(1, len(rounds) + 1))
+        or any(group != rounds for group in counts.values())
+        or len(durations) != 1
+    ):
+        raise ValueError("Inconsistent pilot layout")
+    return {"repeat": len(rounds), "window_seconds": durations.pop(), "pilot": True}
+
+
+def report(folder, *, pilot=False):
     manifest = json.loads((folder / "manifest.json").read_bytes())
     evidence = json.loads((folder / "summary.json").read_bytes())
+    if pilot:
+        if "repeat" in manifest or "window_seconds" in manifest:
+            raise ValueError("Not a pilot manifest")
+        manifest.update(pilot_layout(evidence["runs"]))
     sql = evidence["sql"]
     if not (
         sql["tickets"]

@@ -51,6 +51,8 @@ def verify_run(folder):
 
     if name.startswith(("pair-", "soak-", "gateway-")):
         return report(folder)
+    if name in ("before-large", "after-large", "before-std2", "after-standard"):
+        return report(folder, pilot=True)
     summary = read("summary")
     if name.startswith("memory-"):
         rows = read("rows")
