@@ -1,4 +1,4 @@
-// Real React → loopback HTTP → FastAPI → temporary SQLite. No API providers.
+// Real React → loopback HTTP → FastAPI → temporary SQLite. Local model only when explicitly selected.
 const { chromium } = require("playwright");
 const { spawn } = require("node:child_process");
 
@@ -6,18 +6,6 @@ const { createInterface } = require("node:readline");
 const path = require("node:path");
 
 const root = path.resolve(__dirname, "../..");
-const server = spawn(
-  path.join(root, ".venv/bin/python"),
-  ["-B", "scripts/local_demo.py"],
-  { cwd: root, stdio: ["ignore", "pipe", "inherit"] },
-);
-const lines = createInterface({ input: server.stdout });
-const firstLine = new Promise((resolve, reject) => {
-  lines.on("line", (s) => {
-    if (s.startsWith("http://127.0.0.1:")) resolve(s);
-  });
-  server.on("exit", () => reject(new Error("demo exited before listening")));
-});
 const button = (p, name) => p.getByRole("button", { name, exact: true });
 const waitText = (p, text) =>
   p.getByText(text, { exact: false }).first().waitFor();
@@ -29,7 +17,24 @@ const shot = async (p, file) => {
       animations: "disabled",
     });
 };
-async function run(test) {
+async function run(test, { modelPort } = {}) {
+  const server = spawn(
+    path.join(root, ".venv/bin/python"),
+    [
+      "-B",
+      "scripts/local_demo.py",
+      ...(modelPort === undefined ? [] : ["--model-port", String(modelPort)]),
+    ],
+    { cwd: root, stdio: ["ignore", "pipe", "inherit"] },
+  );
+  const lines = createInterface({ input: server.stdout });
+  const firstLine = new Promise((resolve, reject) => {
+    lines.on("line", (s) => {
+      if (s.startsWith("http://127.0.0.1:")) resolve(s);
+    });
+    server.on("exit", () => reject(new Error("demo exited before listening")));
+  });
+
   let browser;
   try {
     const url = await firstLine;

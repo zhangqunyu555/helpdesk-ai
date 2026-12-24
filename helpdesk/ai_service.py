@@ -441,6 +441,7 @@ async def _langchain_reply(
     strategy,
     model_factory=None,
     transcript=None,
+    turns=None,
 ):
     from langchain.agents import create_agent
     from langchain.agents.middleware import wrap_model_call
@@ -480,7 +481,14 @@ async def _langchain_reply(
 
         with tracing_context(enabled=False):
             decision = await reply(
-                message, existing, read_tools, model_for, budget, trace, transcript
+                message,
+                existing,
+                read_tools,
+                model_for,
+                budget,
+                trace,
+                transcript,
+                turns,
             )
         return DraftReply.model_validate(decision)
 
@@ -773,6 +781,7 @@ async def generate_draft(
                     strategy,
                     model_factory,
                     transcript,
+                    plan.parts if plan else None,
                 )
             await _check_scope(store, user_id, scope)
             _validate_citations(reply.citations, sources)

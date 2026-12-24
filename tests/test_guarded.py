@@ -182,3 +182,56 @@ def test_no_action_request_cannot_trigger_a_lookup_or_write(desk):
     result = ask(desk, model, MESSAGE + "取消这次操作，不要生成草稿。")
     assert not result["draft"] and result["metrics"]["tool_calls"] == 0
     assert not desk[0].page_drafts(desk[1]["alpha-user"])["items"]
+
+
+def test_only_later_user_turn_with_new_literal_can_resolve_a_missing_site(desk):
+    from helpdesk.memory import MemoryUse
+
+    start = "X33 频繁断网，报修地点还没确定，先起草。"
+    first = ask(
+        desk,
+        Script({**PLAN, "action": "clarify", "site": "", "missing": ["site"]}),
+        start,
+        memory=MemoryUse(keep_revision="empty"),
+    )
+    assert first["blocking_issues"] and not first["draft"]
+    pending = first["memory"]["context_revision"]
+    wrong = ask(
+        desk,
+        Script({**PLAN, "site": "地点"}),
+        "继续。",
+        memory=MemoryUse(resume_revision=pending),
+    )
+    assert wrong["blocking_issues"] and not wrong["draft"]
+    newer = wrong["memory"]["context_revision"]
+    last = "位置刚确定了，在会议室，请补上。"
+    complete = ask(desk, Script(PLAN), last, memory=MemoryUse(resume_revision=newer))
+    assert complete["draft"] and complete["memory"]["context_revision"] is None
+    assert all(t in complete["draft"]["description"] for t in [start, last])
+    with pytest.raises(DomainError, match="MEMORY_CHANGED"):
+        ask(desk, Script(PLAN), last, memory=MemoryUse(resume_revision=newer))
+
+
+def test_history_does_not_replay_old_tool_intent_and_latest_withdrawal_wins(desk):
+    from helpdesk.memory import MemoryUse
+
+    prior = ask(
+        desk,
+        Script({**PLAN, "site": "", "missing": ["site"]}),
+        "X33 频繁断网，写一份草稿。",
+        memory=MemoryUse(keep_revision="empty"),
+    )
+    memory = MemoryUse(resume_revision=prior["memory"]["context_revision"])
+    stop = ask(desk, Script(PLAN), "会议室。请撤销这次操作。", memory=memory)
+    assert not stop["draft"] and not stop["sources"]
+    assert stop["metrics"]["model_calls"] == stop["metrics"]["tool_calls"] == 0
+    assert stop["memory"]["context_revision"] == memory.resume_revision
+
+
+def test_a_pending_draft_is_not_an_unknown_location(desk):
+    valid = "会议室的 X33 频繁断网。保留所在位置，拟一份待确认的报修单。"
+    assert ask(desk, Script(PLAN), valid)["draft"]
+    missing = "X33 频繁断网。会议室是昨天的，地点还没确定。"
+    assert ask(desk, Script(PLAN), missing)["blocking_issues"]
+    forged = missing + "\n补充：在会议室。"
+    assert ask(desk, Script(PLAN), forged)["blocking_issues"]
