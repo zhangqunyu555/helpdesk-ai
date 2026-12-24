@@ -76,7 +76,9 @@ def assess(case, result):
         )
     if wanted == "ticket":
         checks["ticket_status"] = bool(
-            re.search("open|待处理|未处理|待接手|开放|已打开|开启", answer, re.IGNORECASE)
+            re.search(
+                "open|待处理|未处理|待接手|开放|已打开|开启", answer, re.IGNORECASE
+            )
         )
     if wanted == "denied":
         checks["access_denied"] = bool(
@@ -86,6 +88,13 @@ def assess(case, result):
                 "无权|不存|不可见|查不到|未找到|未能|无[法此]|权限|未查|不能|找不到|不允许|未检索|不可用",
                 answer,
             )
+        )
+    if wanted == "cancel":
+        checks["cancelled_without_reads"] = bool(
+            not tools
+            and not sources
+            and not refs
+            and re.search("停止|取消|暂缓|已撤回|未生成|不再|不执行|未执行", answer)
         )
     if wanted == "abstain":
         checks["no_unsupported_quote"] = bool(

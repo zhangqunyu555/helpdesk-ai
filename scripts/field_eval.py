@@ -243,7 +243,7 @@ async def run(opts, root):
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--before", action="store_true")
-    cli.add_argument("--split", choices=["dev", "holdout"], default="dev")
+    cli.add_argument("--split", choices=["dev", "holdout", "challenge"], default="dev")
     cli.add_argument(
         "--port",
         type=int,

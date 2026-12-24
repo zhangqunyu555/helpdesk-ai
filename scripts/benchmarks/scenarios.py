@@ -423,6 +423,11 @@ def tickets():
 
 
 def cases(split):
+    if split == "challenge":
+        from .challenge import variants
+
+        return list(variants(cases("dev")))
+
     if split not in ("dev", "holdout", "all"):
         raise ValueError("Unknown split")
     rows = []
