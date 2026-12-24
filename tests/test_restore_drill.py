@@ -20,3 +20,21 @@ def test_restored_counts_alone_cannot_mask_changed_or_missing_rows():
         )
     with pytest.raises(ValueError):
         names("tickets\nusers\nreceipts\ninvalid-table")
+
+
+def test_every_sequential_query_includes_equivalent_answers():
+    from scripts.restore_drill import compare_reads
+
+    samples = {
+        k: [[i + 1, str(i)] for i in range(20)] for k in ("exact", "generic", "summary")
+    }
+    report = compare_reads(samples, samples)
+    assert (
+        report["summary"]["before"]["p95_ms"] == 19
+        and report["generic"]["paired"] == 20
+    )
+    changed = {**samples, "summary": samples["summary"][:-1] + [[100, "altered"]]}
+    with pytest.raises(ValueError):
+        compare_reads(samples, changed)
+    with pytest.raises(ValueError):
+        compare_reads(samples, {**samples, "exact": []})

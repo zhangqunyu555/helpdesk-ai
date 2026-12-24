@@ -89,6 +89,21 @@ s.engine.dispose()
 """
 
 
+def compare_reads(before, after):
+    result = {}
+    for k in ("exact", "generic", "summary"):
+        a, b = before[k], after[k]
+        if len(a) != 20 or [p[1] for p in a] != [p[1] for p in b]:
+            raise ValueError("Sequential read result mismatch: " + k)
+
+        def stats(items):
+            times = sorted(t for t, _ in items)
+            return {"p50_ms": times[9], "p95_ms": times[18], "max_ms": times[19]}
+
+        result[k] = {"paired": len(a), "before": stats(a), "after": stats(b)}
+    return result
+
+
 def main():
     from benchmark import BASE, ROOT, project
     from benchmarks.fixtures import SIZES, seed, sql
@@ -131,6 +146,31 @@ def main():
         compose("stop", "api", "worker")
         if sql(compose, "SELECT version_num FROM alembic_version;") != OLD:
             raise RuntimeError("Unexpected old revision")
+
+        def probe(candidate):
+            mounts = []
+            if candidate:
+                for path in ("main.py", "helpdesk", "migrations"):
+                    mounts += ["-v", f"{ROOT}/" + path + ":/app/" + path + ":ro"]
+            command = (ROOT / "scripts" / "read_window.py").read_text()
+            return json.loads(
+                compose(
+                    "run",
+                    "--rm",
+                    "--no-deps",
+                    "-T",
+                    *mounts,
+                    "api",
+                    "python",
+                    "-c",
+                    command,
+                    "--disposable",
+                    stdin=pw + "\n",
+                    timeout=1800,
+                )
+            )
+
+        baseline = timed("baseline_reads_s", probe, False)
         tables = names(sql(compose, "SHOW TABLES;"))
         query = "CHECKSUM TABLE " + ",".join(tables) + " EXTENDED;"
         expected = parse(tables, sql(compose, query))
@@ -182,6 +222,14 @@ def main():
         migrate("alembic", "check")
         info["target_schema"] = sql(compose, "SELECT version_num FROM alembic_version;")
         timed("probe_s", migrate, "python", "-c", SMOKE, did, tid)
+        candidate = timed("candidate_reads_s", probe, True)
+        info["sequential"] = compare_reads(baseline, candidate)
+        (options.output / "sequential.json").write_text(
+            json.dumps(
+                {"before": baseline, "after": candidate}, indent=2, sort_keys=True
+            )
+            + "\n"
+        )
         check(expected, parse(tables, sql(compose, query)))
         info["upgraded_tables_matched"] = len(tables)
         info["postings"] = int(sql(compose, "SELECT COUNT(*) FROM manual_postings;"))
