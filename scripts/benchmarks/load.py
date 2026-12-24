@@ -155,7 +155,9 @@ class Traffic:
     async def request(
         self, kind, user, path, check, method="GET", body=None, expected=200, key=None
     ):
-        headers = {"Authorization": "Bearer " + self.tokens[user]}
+        headers = (
+            {} if kind == "login" else {"Authorization": "Bearer " + self.tokens[user]}
+        )
         if key:
             headers["Idempotency-Key"] = key
         node = self.sent % len(self.clients)
@@ -205,9 +207,9 @@ class Traffic:
             self.busy -= 1
             self.rows.append(row)
 
-    async def run(self, task):
+    async def run(self, task, *, requester=None, replay=True):
         kind = task.kind
-        user = (REQUESTERS + AGENTS)[task.owner]
+        user = requester or (REQUESTERS + AGENTS)[task.owner]
         agent = AGENTS[task.agent]
         n = task.manual
         team = f"t{task.owner % 2}"
@@ -298,15 +300,16 @@ class Traffic:
                 key,
             )
             tid = ticket["id"]
-            await call(
-                "retry",
-                user,
-                path,
-                lambda d: d["id"] == tid,
-                "POST",
-                {"expected_version": 1},
-                key=key,
-            )
+            if replay:
+                await call(
+                    "retry",
+                    user,
+                    path,
+                    lambda d: d["id"] == tid,
+                    "POST",
+                    {"expected_version": 1},
+                    key=key,
+                )
             url = "/tickets/" + tid
             await call(
                 "claim",

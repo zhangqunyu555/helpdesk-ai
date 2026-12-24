@@ -65,6 +65,19 @@ def verify_run(folder):
                 item
                 == {f"p{p}": percentile([r[key] for r in rows], p) for p in (50, 95)}
             )
+    elif name.startswith("visits-"):
+        from scripts.benchmarks.visits import SEED, analyze
+
+        setup = summary["manifest"]
+        check(setup["seed"] == SEED and setup["gateway"] and setup["replicas"] == 2)
+        analysis = analyze(read("rows"), setup["scale"], setup["visitors"])
+        check(all(summary[k] == v for k, v in analysis.items()))
+        sql = summary["sql"]
+        check(sql["tickets"] == sql["sources"] == sql["confirmed"] == sql["receipts"])
+        check(
+            not sql["broken_links"]
+            and sql["resolved"] >= analysis["paths"]["report"]["completed"]
+        )
     elif name.startswith("recovery-"):
         check(set(summary["results"]) == {"api", "db", "redis", "rabbit"})
         for service, row in summary["results"].items():
@@ -175,6 +188,18 @@ def validate_pairs(results):
     if "pair-before" in results or "pair-after" in results:
         check({"pair-before", "pair-after"} <= results.keys())
         matching(results["pair-before"]["manifest"], results["pair-after"]["manifest"])
+    if "visits-before" in results or "visits-after" in results:
+        check({"visits-before", "visits-after"} <= results.keys())
+        matching(
+            *(
+                {
+                    k: v
+                    for k, v in results["visits-" + side]["manifest"].items()
+                    if k != "application_files"
+                }
+                for side in ("before", "after")
+            )
+        )
     for comparison, keys in (
         ("memory", ("setup", "cases")),
         (
