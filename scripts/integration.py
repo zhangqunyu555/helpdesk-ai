@@ -65,7 +65,7 @@ def dependencies():
         print("Starting temporary MySQL, Redis and RabbitMQ", flush=True)
         mysql, db = provision(
             stack,
-            "mysql:8.4",
+            "mysql:8.4@sha256:40cbe63f35f4ebcf8261d4bf3eceabce8a7d0043fef38b36315206a0c91a60ea",
             3306,
             {
                 "MYSQL_ROOT_PASSWORD": password,
@@ -73,10 +73,14 @@ def dependencies():
                 "MYSQL_DATABASE": "helpdesk_test",
             },
         )
-        redis, cache = provision(stack, "redis:7.4-alpine", 6379)
+        redis, cache = provision(
+            stack,
+            "redis:7.4-alpine@sha256:7f7d30b7fdd09467bac58198a1f166dd69789d348d4fe859cccb20e0cf287fbe",
+            6379,
+        )
         rabbit, broker = provision(
             stack,
-            "rabbitmq:4-management-alpine",
+            "rabbitmq:4-management-alpine@sha256:6d46b6db6905068152b2930d3301ec7a8ab5ed4b287e2c8f57f23c86a338cd5a",
             5672,
             {
                 "RABBITMQ_DEFAULT_USER": "test_user",
