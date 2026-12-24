@@ -1,5 +1,6 @@
 """Black-box failure drills. Uses a new local Compose project, never a supplied URL."""
 
+import argparse
 import json
 import math
 import os
@@ -178,7 +179,7 @@ def burst(base, token, call):
     )
 
 
-def drill(compose, metrics_token):
+def drill(compose, metrics_token, *, browser=False):
     base = api_url(compose)
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
@@ -211,7 +212,7 @@ def drill(compose, metrics_token):
                 return json.load(result)
             return result.read().decode()
 
-    def account(name, team, role):
+    def create_user(name, team, role):
         password = secrets.token_urlsafe(32)
         compose(
             "exec",
@@ -229,9 +230,10 @@ def drill(compose, metrics_token):
             "--password-stdin",
             stdin=password + "\n",
         )
-        return call("/auth/login", body={"username": name, "password": password})[
-            "access_token"
-        ]
+        return {"username": name, "password": password}
+
+    def account(name, team, role):
+        return call("/auth/login", body=create_user(name, team, role))["access_token"]
 
     def ready():
         return call("/readyz", code=None) == 200
@@ -373,10 +375,30 @@ def drill(compose, metrics_token):
     )
 
     burst(base, account("load", "isolated", "requester"), call)
+    if browser:
+        credentials = {
+            role: create_user("web-" + role, "web", role)
+            for role in ("requester", "agent")
+        }
+        subprocess.run(
+            ["node", "frontend/scripts/verify-stack.cjs"],
+            cwd=ROOT,
+            timeout=120,
+            text=True,
+            input=json.dumps({"url": base, "users": credentials}),
+            check=True,
+        )
 
 
 if __name__ == "__main__":
     if not __debug__:
         raise SystemExit("Run checks without -O")
+    cli = argparse.ArgumentParser(description=__doc__)
+    cli.add_argument(
+        "--browser",
+        action="store_true",
+        help="also run Playwright with fresh non-demo accounts",
+    )
+    args = cli.parse_args()
     with stack() as app:
-        drill(*app)
+        drill(*app, browser=args.browser)

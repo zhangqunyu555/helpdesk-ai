@@ -3,7 +3,7 @@ PY := .venv/bin/python
 DESK_CHROME ?= chrome
 export DESK_CHROME
 
-.PHONY: setup demo test lint integration browser trace eval verify stack-check init up down
+.PHONY: setup demo test lint integration browser trace eval verify stack-check stack-browser init up down
 setup: .venv/.ready frontend/node_modules/.ready
 	npm --prefix frontend run build
 
@@ -43,6 +43,9 @@ verify: lint integration browser eval
 
 stack-check:
 	python3 scripts/stack_check.py
+
+stack-browser: frontend/node_modules/.ready
+	python3 scripts/stack_check.py --browser
 
 init:
 	python3 scripts/init_env.py
