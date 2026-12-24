@@ -34,3 +34,26 @@ def test_diagnostic_accepts_only_fixed_synthetic_equipment_cases():
     assert all(
         q in ("draft", "clarify") for q in (c["expected"] for c in inputs.values())
     )
+
+
+def test_followup_measures_header_roles_separately_from_the_incident_text():
+    from scripts.inspect_resume import observe
+
+    case = examples()["v01-notes"]
+    draft = {
+        "title": "N112 · 网络不通",
+        "description": "设备 N112 · 地点 东侧会议室｜N112\n" + case["message"],
+    }
+    response = {
+        "answer": "请核对",
+        "draft": draft,
+        "blocking_issues": [],
+        "citations": [],
+        "trace": [],
+    }
+    mixed = observe(case, response)
+    assert mixed["contains_facts"] and not mixed["roles_match"]
+    draft["description"] = "设备 N112 · 地点 东侧会议室\n" + case["message"]
+    assert observe(case, response)["roles_match"]
+    response["draft"] = None
+    assert not observe(case, response)["roles_match"]
