@@ -465,6 +465,36 @@ async def _evidence(message, search, model, budget, trace, transcript):
     return [_citation(doc, quote)]
 
 
+def _asset_codes(text):
+    return [
+        x
+        for x in DEVICE_CODE.findall(text)
+        if not re.fullmatch(r"(?:E|ERR)\d+", x, re.IGNORECASE)
+    ]
+
+
+def _dispatch_label(plan, message):
+    # Enrich display only. A room, a fault code and a second asset must never
+    # supply a device number. Keep the original span if the label is ambiguous.
+    name = plan.device
+    if DEVICE_CODE.search(name):
+        return name
+    locations = set(_asset_codes(plan.site))
+    candidates = [x for x in _asset_codes(message) if x not in locations]
+    if len(candidates) != 1:
+        return name
+    code = candidates[0]
+    fields = [field.strip() for field in re.split(r"[\n，。；,;]", message)]
+    adjacent = re.escape(code) + r"[ \t]+" + re.escape(name)
+    labelled = r"(?:设备编号|资产编号|机身标签)\s*(?:是|为|[：:])?\s*" + re.escape(code)
+    if any(
+        re.fullmatch(adjacent, field) or re.fullmatch(labelled, field)
+        for field in fields
+    ):
+        return f"{code} {name}"
+    return name
+
+
 def _draft(message, existing, plan):
     # The title is assembled from literal observations. The description preserves
     # the full original statement, including negation and degree of uncertainty.
@@ -609,8 +639,12 @@ async def reply(
         if need_lookup
         else ""
     )
+    if refs and not _asset_codes(message):
+        note = "以下为相近手册的候选原文，请先核对设备型号和故障现象。"
     if read_only:
         return {"answer": "本次只查资料，未修改草稿。" + note, "citations": refs}
+    if not existing and len(turns) == 1:
+        plan = plan.model_copy(update={"device": _dispatch_label(plan, message)})
     return {
         "answer": "已按现场描述整理，请核对后再确认。" + note,
         "draft": _draft(message, existing, plan),

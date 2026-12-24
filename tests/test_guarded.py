@@ -812,3 +812,46 @@ def test_denied_location_asset_pair_is_never_recovered_by_splitting(desk, prefix
     response = ask(desk, model, message)
     assert response["blocking_issues"] and not response["draft"]
     assert len(model.calls) == 1
+
+
+@pytest.mark.parametrize(
+    "source,site,label",
+    [
+        ("西厅，LN-52 投影仪，画面全黑。", "西厅", "LN-52 投影仪"),
+        ("西厅 B220，LN-52 投影仪，画面全黑，提示 E347。", "西厅 B220", "LN-52 投影仪"),
+        ("投影仪画面全黑。设备编号为 LN-52，位置在西厅。", "西厅", "LN-52 投影仪"),
+        ("投影仪画面全黑。机身标签 LN-52，就在西厅。", "西厅", "LN-52 投影仪"),
+        ("西厅，LN-52 投影仪，画面全黑，可能是 LN-53。", "西厅", "投影仪"),
+        ("西厅，E347 投影仪，画面全黑。", "西厅", "投影仪"),
+        ("西厅，投影仪画面全黑。不是 LN-52 投影仪。", "西厅", "投影仪"),
+        ("西厅，LN-52 投影仪，画面全黑。后来发现不是 LN-52。", "西厅", "投影仪"),
+        ("西厅 B220，投影仪画面全黑。", "西厅 B220", "投影仪"),
+        ("西厅，投影仪画面全黑。借用人证件号 LN-52。", "西厅", "投影仪"),
+        ("西厅，投影仪画面全黑。机身标签 LN-52 待确认。", "西厅", "投影仪"),
+        ("西厅，投影仪画面全黑。机身标签 LN-52/01。", "西厅", "投影仪"),
+    ],
+)
+def test_only_an_unambiguous_device_label_can_enrich_the_dispatch_header(
+    desk, source, site, label
+):
+    plan = {**PLAN, "device": "投影仪", "site": site, "symptom": "画面全黑"}
+    message = source + "帮我整理草稿。"
+    result = ask(desk, Script(plan), message)
+    draft = result["draft"]
+    assert draft["title"] == f"{label} · 画面全黑"
+    assert (
+        draft["description"] == f"设备 {label} · 地点 {site}\n\n报修人原文\n" + message
+    )
+
+
+def test_manual_passage_without_device_code_stays_a_candidate(desk):
+    model = Script({**PLAN, "action": "manual"})
+    reply = ask(desk, model, "请查手册，错误码 E222 要记录什么？只要原文。")
+    assert reply["citations"] and not reply["draft"]
+    assert "候选" in reply["answer"] and "型号" in reply["answer"]
+    direct = ask(
+        desk,
+        Script({**PLAN, "action": "manual"}),
+        "请查手册，X33 错误码 E222 要记录什么？只要原文。",
+    )
+    assert direct["citations"] and "候选" not in direct["answer"]

@@ -412,7 +412,8 @@ def test_location_review_rejects_label_drift_and_unearned_success():
 
 
 @pytest.mark.parametrize(
-    "group", ["field-release-challenge", "field-symptom-challenge"]
+    "group",
+    ["field-release-challenge", "field-symptom-challenge", "field-label-challenge"],
 )
 def test_final_location_run_must_match_inputs_and_change_only_planner(group):
     from scripts.recheck_evidence import check_revision_pair
