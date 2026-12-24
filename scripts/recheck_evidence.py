@@ -65,6 +65,10 @@ def verify_run(folder):
                 item
                 == {f"p{p}": percentile([r[key] for r in rows], p) for p in (50, 95)}
             )
+    elif name.startswith("draft-replay-"):
+        from scripts.draft_replay import validate
+
+        validate(read("rows"), summary)
     elif name.startswith("visits-"):
         from scripts.benchmarks.visits import SEED, analyze
 
@@ -202,6 +206,14 @@ def validate_pairs(results):
         )
     for comparison, keys in (
         ("memory", ("setup", "cases")),
+        (
+            "draft-replay-scripted",
+            ("processes", "mode", "model", "provider_limit", "harness"),
+        ),
+        (
+            "draft-replay-local",
+            ("processes", "mode", "model", "provider_limit", "harness"),
+        ),
         (
             "combined",
             (
