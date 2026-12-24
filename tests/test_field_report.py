@@ -136,3 +136,46 @@ def test_separate_observed_extra_reads_from_unknown_error_traces(tmp_path):
     assert (
         verify(sample(tmp_path / "none", returned=False))[2]["usage_per_pass"] is None
     )
+
+
+def test_select_one_review_per_family_by_id_before_looking_at_outcome_or_order():
+    from scripts.field_report import review_ids
+
+    for split, n in (("holdout", 12), ("challenge", 8)):
+        cohort = scenarios.cases(split)
+        sample = review_ids(cohort)
+        assert len(sample) == n
+        assert set(sample) == {r["family"] for r in cohort}
+        assert sample == review_ids(list(reversed(cohort)))
+        assert sample == review_ids(
+            [{"id": r["id"], "family": r["family"]} for r in cohort]
+        )
+    assert review_ids(scenarios.cases("holdout"))["denied"] == "28-denied"
+
+
+def test_report_separates_missing_final_structure_and_unknown_error_class():
+    from scripts.field_report import outcomes
+
+    base = {
+        "result": {},
+        "error": "ai_generation_failed",
+        "provider": [{"status": 200, "finish": ["stop"], "tool_names": []}],
+        "meter_settle_ms": 0.1,
+    }
+    rows = [
+        base,
+        dict(
+            base,
+            provider=[
+                {"status": 200, "finish": ["tool_calls"], "tool_names": ["DraftReply"]}
+            ],
+        ),
+        dict(base, meter_settle_ms=800),
+        dict(base, error=None, result={"answer": "ok"}),
+        dict(base, error="ai_invalid_plan"),
+    ]
+    data = outcomes(rows, "single")
+    assert data["ended_without_draft_reply_tool_on_error"] == 3
+    assert data["finish_on_error"] == {"stop": 3, "tool_calls": 1}
+    assert data["error_with_late_count"] == 1
+    assert outcomes(rows, "guarded")["ended_without_draft_reply_tool_on_error"] is None

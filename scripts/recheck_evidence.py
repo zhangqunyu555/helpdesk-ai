@@ -224,7 +224,17 @@ def validate_pairs(results):
 def reproduce(folder, names):
     results = {}
     for name in sorted(names):
-        if name.startswith("field-"):
+        if name in ("control-single-bge", "control-guarded-lexical"):
+            paired = compare(folder / name, folder / "field-dev-after")
+            a, b = paired["before"], paired["after"]
+            check(a["app_sha256"] == b["app_sha256"] and a["revision"] == b["revision"])
+            check(b["strategy"] == "guarded" and b["encoder"])
+            if name == "control-single-bge":
+                check(a["strategy"] == "single" and a["encoder"] == b["encoder"])
+            else:
+                check(a["strategy"] == b["strategy"] and not a["encoder"])
+            results[name] = paired
+        elif name.startswith("field-"):
             group = name.rsplit("-", 1)[0]
             if group not in results:
                 results[group] = compare(

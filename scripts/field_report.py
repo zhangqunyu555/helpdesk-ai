@@ -19,6 +19,45 @@ def _digest(value):
     return hashlib.sha256(json.dumps(value, sort_keys=True).encode()).hexdigest()
 
 
+def review_ids(cases):
+    """Select one per family without using either version's actions or outputs."""
+    return {
+        family: min(
+            [c["id"] for c in cases if c["family"] == family],
+            key=lambda name: hashlib.sha256(
+                ("case-review-v1|" + name).encode()
+            ).digest(),
+        )
+        for family in sorted({c["family"] for c in cases})
+    }
+
+
+def outcomes(rows, strategy):
+    errors = [r for r in rows if r["error"]]
+    endings = [
+        r["provider"][-1]
+        for r in errors
+        if r["provider"] and r["provider"][-1]["status"] == 200
+    ]
+    return {
+        "finish_on_error": dict(
+            Counter(
+                reason
+                for resp in endings
+                for reason in resp.get("finish", [])
+                if reason
+            )
+        ),
+        "error_with_late_count": sum(r.get("meter_settle_ms", 0) > 100 for r in errors),
+        "ended_without_draft_reply_tool_on_error": sum(
+            "tool_names" in resp and "DraftReply" not in resp["tool_names"]
+            for resp in endings
+        )
+        if strategy == "single"
+        else None,
+    }
+
+
 def verify(folder):
     spec = json.loads((folder / "manifest.json").read_bytes())["spec"]
     cases = json.loads((folder / "cases.json").read_bytes())
@@ -100,6 +139,7 @@ def verify(folder):
             "strategy": spec["strategy"],
             "encoder": spec["encoder"],
             "provider_statuses": dict(frequencies),
+            "diagnostics": outcomes(rows, spec["strategy"]),
             "usage_calls": sum(r["usage_calls"] for r in rows),
             "meter_wait_over_100ms": sum(
                 r.get("meter_settle_ms", 0) > 100 for r in rows
@@ -163,6 +203,7 @@ def compare(left, right):
             for k, v in before.items()
             if k not in ("app", "strategy", "revision", "encoder")
         },
+        "review_sample": review_ids(a),
         "pairs": pairs,
         "both_called": group,
         "before": first,
