@@ -23,7 +23,7 @@ BASE = "d6ca8018c43c60fb4c20bef03f0272a566659404"
 
 
 @contextmanager
-def project(before):
+def project(before, *, revision=BASE):
     if not before:
         yield ROOT
         return
@@ -31,7 +31,7 @@ def project(before):
         folder = Path(tmp)
         archive = folder / "before.tar"
         subprocess.run(
-            ["git", "archive", "-o", str(archive), BASE], cwd=ROOT, check=True
+            ["git", "archive", "-o", str(archive), revision], cwd=ROOT, check=True
         )
         with tarfile.open(archive) as tar:
             tar.extractall(folder, filter="data")
