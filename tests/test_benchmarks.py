@@ -64,3 +64,27 @@ def test_failed_first_write_stops_the_flow_without_counting_unsent_calls():
     assert data["not_sent"] == 5 and data["overall"]["ok"] == 0
     assert not data["completed_flows"] and data["capacity_skips"] == 0
     assert "secret" not in str(data) and "private text" not in str(data)
+
+
+def test_server_latency_joins_only_known_request_ids_without_raw_logs():
+    from scripts.benchmarks.load import join_timings
+
+    rows = [
+        {"request_id": "a", "status": 200, "ms": 10.0},
+        {"request_id": "b", "status": 503, "ms": 1100.0},
+        {"status": "error", "ms": 11},
+        {"request_id": "d", "status": 200, "ms": 10.0},
+    ]
+    logs = """
+    ignore service banners
+    {"request_id":"a","status":200,"duration_ms":2.5,"sensitive":"nope"}
+    {"request_id":"b","status":503,"duration_ms":1050}
+    {"request_id":"c","status":500,"duration_ms":1200}
+    {"request_id":"d","status":503,"duration_ms":4.5}
+    """
+    info = join_timings(rows, logs)
+    assert info["paired"] == 2
+    assert info["server_p95_ms"] == 1050
+    assert info["outside_app_p95_ms"] == 50
+    assert rows[0]["server_ms"] == 2.5
+    assert "server_ms" not in rows[-1] and "sensitive" not in str(rows)

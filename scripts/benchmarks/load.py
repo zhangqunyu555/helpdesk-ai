@@ -1,6 +1,7 @@
 """Open-loop synthetic traffic. Keep rejected, failed and never-sent work distinct."""
 
 import asyncio
+import json
 import math
 import random
 import time
@@ -80,6 +81,40 @@ def stats(rows):
         "p99_ms": percentile(times, 99),
         "success_p95_ms": percentile(successes, 95),
         "over_500ms": sum(x > 500 for x in times),
+    }
+
+
+def join_timings(rows, logs):
+    """Correlate sanitized timings after a window. Never store raw container logs."""
+    clients = {row["request_id"]: row for row in rows if row.get("request_id")}
+    for line in logs.splitlines():
+        try:
+            data = json.loads(line)
+        except ValueError:
+            continue
+        if not isinstance(data, dict):
+            continue
+        request = clients.get(data.get("request_id"))
+        duration = data.get("duration_ms")
+        if (
+            request
+            and request["status"] == data.get("status")
+            and isinstance(duration, (int, float))
+            and duration >= 0
+            and math.isfinite(duration)
+        ):
+            request["server_ms"] = duration
+    paired = [r for r in rows if "server_ms" in r]
+    return {
+        "paired": len(paired),
+        "server_p95_ms": percentile([r["server_ms"] for r in paired], 95),
+        "outside_app_p95_ms": percentile(
+            [r["ms"] - r["server_ms"] for r in paired], 95
+        ),
+        "server_over_500ms": sum(r["server_ms"] > 500 for r in paired),
+        "client_only_over_500ms": sum(
+            r["ms"] > 500 and r["server_ms"] <= 500 for r in paired
+        ),
     }
 
 
@@ -305,7 +340,13 @@ async def measure(clients, tokens, tasks, duration):
         except AttemptFailed:
             pass
 
-    await asyncio.gather(*(schedule(task) for task in tasks))
+    # Bound the number of sleeping coroutines even during a 30-minute soak.
+    async with asyncio.TaskGroup() as group:
+        for task in tasks:
+            lead = start + task.at - time.perf_counter()
+            if lead > 1:
+                await asyncio.sleep(lead - 0.5)
+            group.create_task(schedule(task))
     elapsed = max(time.perf_counter() - start, duration)
     await asyncio.sleep(max(0, start + duration - time.perf_counter()))
     rows = traffic.rows
@@ -318,6 +359,8 @@ async def measure(clients, tokens, tasks, duration):
         "users": len({r["user"] for r in rows}),
         "peak_inflight": max((r["inflight"] for r in rows), default=0),
         "p95_start_lag_ms": percentile(lag, 95),
+        "p99_start_lag_ms": percentile(lag, 99),
+        "max_start_lag_ms": percentile(lag, 100),
         "capacity_skips": sum(omitted.values()),
         "not_sent": plan - len(rows),
         "overall": stats(rows),

@@ -15,7 +15,7 @@ from pathlib import Path
 
 import httpx
 from benchmarks.fixtures import SIZES, audit, login, seed, verify_summary
-from benchmarks.load import CLIENTS, burst, measure, mix
+from benchmarks.load import CLIENTS, burst, join_timings, measure, mix
 from stack_check import ROOT, api_url, stack
 
 BASE = "d6ca8018c43c60fb4c20bef03f0272a566659404"
@@ -95,7 +95,10 @@ async def phase(urls, tokens, tasks, seconds):
                     trust_env=False,
                     timeout=15,
                     limits=httpx.Limits(
-                        max_connections=CLIENTS, max_keepalive_connections=CLIENTS
+                        max_connections=CLIENTS,
+                        max_keepalive_connections=CLIENTS,
+                        # Expire client connections before Uvicorn's idle cutoff.
+                        keepalive_expiry=2.0,
                     ),
                 )
             )
@@ -123,6 +126,9 @@ def run(opts):
             "replicas": opts.replicas,
             "rates": opts.rates,
             "model": "off",
+            "client_idle_seconds": 2.0,
+            "repeat": opts.repeat,
+            "window_seconds": opts.seconds,
             "seed": 42,
         }
         save(data, "manifest")
@@ -162,6 +168,15 @@ def run(opts):
 
             def record(label, tasks, duration):
                 value = asyncio.run(phase(urls, tokens, tasks, duration))
+                logs = compose(
+                    "logs",
+                    "--no-log-prefix",
+                    "--no-color",
+                    "--tail",
+                    str(len(value["rows"]) + 500),
+                    "api",
+                )
+                value["timings"] = join_timings(value["rows"], logs)
                 save(value, label)
                 reports[label] = {
                     k: v for k, v in value.items() if k not in ("rows", "flows")
