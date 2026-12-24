@@ -1,0 +1,113 @@
+"""Audit every measured request, including abstentions and failed model calls."""
+
+import hashlib
+import json
+import random
+
+import pytest
+
+from scripts.benchmarks import scenarios
+from scripts.benchmarks.field_score import assess, summary
+from scripts.benchmarks.loopback import totals
+from scripts.field_report import compare, verify
+
+
+def sample(path, *, returned):
+    path.mkdir()
+    cases = scenarios.cases("dev")
+    random.Random(42).shuffle(cases)
+    cases = cases[:2]
+
+    def save(name, item):
+        (path / name).write_text(json.dumps(item))
+
+    spec = {
+        "app": {"guarded.py": "fake-file-digest"},
+        "revision": "sample",
+        "strategy": "single",
+        "harness": {"scenarios.py": "test-hash"},
+        "cohort_sha256": hashlib.sha256(
+            json.dumps(cases, sort_keys=True).encode()
+        ).hexdigest(),
+        "mode": "local-model",
+        "model_tag": "test",
+        "count": 2,
+        "seed": 42,
+        "split": "dev",
+        "encoder": None,
+        "synthetic": True,
+    }
+    save("manifest.json", {"spec": spec, "started": "test-only"})
+    save("cases.json", cases)
+    rows = []
+    for i, case in enumerate(cases):
+        result = (
+            {"answer": "请确认", "blocking_issues": ["请确认是否矛盾"]}
+            if returned and i
+            else {}
+        )
+        provider = [{"status": 200, "input": 100, "output": 18, "ms": 15}]
+        rows.append(
+            {
+                "id": case["id"],
+                "family": case["family"],
+                "expected": case["expected"],
+                "checks": assess(case, result),
+                "ms": 100 if i else 301,
+                "meter_settle_ms": 0.2,
+                "error": None if result else "ai_generation_failed",
+                "result": result,
+                "provider": provider,
+                "draft": False,
+                "tools": [],
+                **totals(provider),
+            }
+        )
+    (path / "rows.jsonl").write_text("".join(json.dumps(r) + "\n" for r in rows))
+    save("summary.json", {**summary(rows), "writes": 0, "completed": "test-only"})
+    return path
+
+
+def test_pair_reconciles_usage_and_does_not_drop_failures(tmp_path):
+    left = sample(tmp_path / "before", returned=False)
+    right = sample(tmp_path / "after", returned=True)
+    out = compare(left, right)
+    assert out["pairs"] == {"both": 0, "only_before": 0, "only_after": 1, "neither": 1}
+    assert out["before"]["all"]["observed_tokens"] == 236
+    assert out["before"]["all"]["attempts"] == out["after"]["all"]["attempts"] == 2
+    assert out["both_called"]["n"] == 2
+    assert "请确认" not in json.dumps(out, ensure_ascii=False)
+    spec = right / "manifest.json"
+    spec.write_text(
+        spec.read_text().replace('"model_tag": "test"', '"model_tag": "wrong"')
+    )
+    with pytest.raises(ValueError, match="model_tag"):
+        compare(left, right)
+
+
+@pytest.mark.parametrize(
+    "fault", ["score", "quantity", "partial", "order", "meter", "case", "headline"]
+)
+def test_rejects_invalid_evidence(tmp_path, fault):
+    run = sample(tmp_path / "data", returned=True)
+    path = run / "rows.jsonl"
+    arr = list(map(json.loads, path.read_text().splitlines()))
+    if fault == "score":
+        arr[0]["checks"]["pass"] = True
+    elif fault == "quantity":
+        arr[0]["tokens"] = 0
+    elif fault == "partial":
+        arr.pop()
+    elif fault == "order":
+        arr.reverse()
+    elif fault == "meter":
+        arr[0]["provider"].clear()
+    elif fault == "case":
+        e = run / "cases.json"
+        e.write_text(e.read_text().replace("05-observed", "05-wrong"))
+    else:
+        e = run / "summary.json"
+        e.write_text(e.read_text().replace('"attempts": 2', '"attempts": 22'))
+    path.write_text("\n".join(map(json.dumps, arr)))
+    with pytest.raises(ValueError):
+        verify(run)
