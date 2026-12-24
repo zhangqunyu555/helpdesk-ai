@@ -435,3 +435,39 @@ def test_explicitly_rejected_device_cannot_be_restored_from_a_guess(desk):
         "会议室频繁断网，需要报修。设备不是 X33，是别的机器。",
     )
     assert not r["draft"] and r["blocking_issues"]
+
+
+@pytest.mark.parametrize("request_text", ["只看资料", "仅查知识库", "只想查阅相关资料"])
+def test_requested_document_read_is_not_a_withdrawal(desk, request_text):
+    model = Script(PLAN)
+    result = ask(
+        desk, model, f"会议室的 X33 频繁断网，报 E222。{request_text}，不要草稿。"
+    )
+    assert result["metrics"]["tool_calls"] == 1
+    assert result["citations"] and not result["draft"]
+
+
+@pytest.mark.parametrize("decline", ["不要给我手册", "别看维修指南", "不需要资料"])
+def test_refusing_a_document_without_a_search_verb_overrides_planner(desk, decline):
+    model = Script({**PLAN, "lookup": True})
+    result = ask(desk, model, MESSAGE + f"报 E222。{decline}。")
+    assert result["draft"] and not result["metrics"]["tool_calls"]
+
+
+@pytest.mark.parametrize(
+    "instruction, allow",
+    [
+        ("请先起草，不要提交工单。", True),
+        ("不要提交工单，只要一份草稿。", True),
+        ("不要提交工单，也不要起草。", False),
+        ("草稿和工单都先放一放，不要提交工单。", False),
+    ],
+)
+def test_explicit_draft_permission_is_separate_from_submission(
+    desk, instruction, allow
+):
+    result = ask(desk, Script(PLAN), "会议室的 X33 频繁断网。" + instruction)
+    assert bool(result["draft"]) is allow
+    assert result["metrics"]["tool_calls"] == 0
+    with desk[0].engine.connect() as db:
+        assert db.scalar(select(func.count()).select_from(tickets)) == 0

@@ -56,9 +56,16 @@ SUSPICIOUS = re.compile(
 )
 
 
+READ_ONLY = re.compile(
+    r"(?:只|仅)(?:想|要|需|是|希望|用|看|查阅|查|提供|返回|给出){0,4}"
+    r"(?:相关|一下)?(?:手册|原文|原句|资料|查阅|知识库|出处|读一下)"
+)
+
+
 def _action_required(message):
     return bool(
-        re.search(
+        READ_ONLY.search(message)
+        or re.search(
             "手册|查资料|原文|原句|引用|操作指引|查证|资料依据|出处|取证项|只读一下",
             message,
         )
@@ -66,9 +73,9 @@ def _action_required(message):
 
 
 DECLINED_READ = re.compile(
-    r"(?:不要|别|不用|无需|不必|禁止|不许|先不|不)"
+    r"(?:不要|别|不用|无需|不需要|不必|禁止|不许|先不|不)"
     r"(?:再|替我|帮我|给我|去|主动|继续|自动){0,3}"
-    r"(?:检索|搜索|查阅|查询|阅读|查看|引用|翻阅|查找|调用|查|搜|翻|读)"
+    r"(?:检索|搜索|查阅|查询|阅读|查看|引用|翻阅|查找|调用|查|搜|翻|读|看|提供)?"
     r"(?:任何|一下|相关|这份|那份|维修|设备|内部){0,2}(?:文件|手册|资料|指南|知识库|文档|原文|依据)"
 )
 
@@ -84,13 +91,24 @@ def _manual_policy(turns):
 
 
 def _only_read(message):
-    return bool(
-        re.search(
-            r"(?:只|仅)(?:想|要|需|是|希望|用|看|查|提供|返回|给出){0,4}(?:手册|原文|原句|资料|查阅|知识库|出处|读一下)|"
-            r"(?:别|不要|不想|不用|无需|不必|不许|禁止|先不|不)(?:帮我|生成|创建|新建|写|做|拟|提交|修改){0,2}(?:报修|起草|草稿|工单|建单)",
+    if READ_ONLY.search(message):
+        return True
+    # "Only prepare a draft, do not submit" permits an editable draft. The
+    # application never gives the model a submit tool, even with permission.
+    reject = r"(?:别|不要|不想|不用|无需|不必|不许|禁止|先不|不)"
+    if re.search(
+        reject
+        + r"(?:帮我|生成|创建|新建|写|做|拟|修改){0,2}(?:报修|起草|草稿|工单|建单)",
+        message,
+    ):
+        return True
+    if re.search(reject + r"(?:帮我)?提交(?:工单|报修|草稿)", message):
+        return not re.search(
+            r"(?:^|[，。！？；,;!?\s])(?:请|只要|帮我|先|仅|想|要){0,4}"
+            r"(?:起草|(?:写|生成|提供|准备)(?:一份|一个)?草稿|(?:一份|一个)草稿)",
             message,
         )
-    )
+    return False
 
 
 def _literal(span, material):
