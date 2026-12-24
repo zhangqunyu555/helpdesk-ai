@@ -197,3 +197,36 @@ def test_backlog_metrics_track_pending_and_recovered_work_not_user_data(tmp_path
         assert 'helpdesk_import_jobs{status="queued"} 0.0' in recovered
         assert "helpdesk_import_unpublished 0.0" in recovered
         assert "helpdesk_import_oldest_queued_seconds 0.0" in recovered
+
+
+def test_timing_marks_are_per_request_and_exclude_raw_sql(tmp_path, caplog):
+    with (
+        TestClient(create_app(f"sqlite:///{tmp_path / 'timings.db'}")) as client,
+        caplog.at_level(logging.INFO, logger="helpdesk.http"),
+    ):
+        token = client.post(
+            "/auth/login", json={"username": "alpha-user", "password": "DemoPass123!"}
+        ).json()["access_token"]
+        response = client.post(
+            "/api/manuals/search",
+            headers={"Authorization": "Bearer " + token},
+            json={"query": "synthetic-secret-query"},
+        )
+        assert response.status_code == 200
+        no_db = client.get("/api/info")
+        entries = [r.getMessage() for r in caplog.records if r.name == "helpdesk.http"]
+        assert "synthetic-secret-query" not in str(entries) and token not in str(
+            entries
+        )
+        assert "SELECT " not in str(entries)
+        records = {json.loads(e)["request_id"]: json.loads(e) for e in entries}
+        marks = records[response.headers["x-request-id"]]
+        assert marks["sql_calls"] >= 3
+        assert 0 <= marks["max_sql_ms"] <= marks["sql_ms"]
+        assert (
+            0
+            <= marks["before_auth_ms"]
+            <= marks["auth_end_ms"]
+            <= marks["duration_ms"] + 0.1
+        )
+        assert records[no_db.headers["x-request-id"]]["sql_calls"] == 0

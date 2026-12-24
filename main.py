@@ -34,7 +34,7 @@ from helpdesk.embeddings import configured as semantic_index
 from helpdesk.graph_lab import GraphLab
 from helpdesk.jobs import backlog
 from helpdesk.memory import REVISION, Device, Kind, MemoryUse, Profile
-from helpdesk.observability import Telemetry
+from helpdesk.observability import Telemetry, auth_mark, instrument_sql
 from helpdesk.resources import (
     AdmissionGate,
     CachedStore,
@@ -130,6 +130,7 @@ def create_app(
         settings.database_url or f"sqlite:///{data_dir / 'helpdesk.db'}",
         initialize=settings.demo,
     )
+    instrument_sql(store.engine)
     store.semantic = semantic_index()
     if settings.seed:
         store.seed_demo(demo_password or os.getenv("DEMO_PASSWORD", "DemoPass123!"))
@@ -212,6 +213,7 @@ def create_app(
         request: Request,
         credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
     ):
+        auth_mark()
         failure = HTTPException(
             401, "UNAUTHENTICATED", headers={"WWW-Authenticate": "Bearer"}
         )
@@ -229,6 +231,7 @@ def create_app(
             user = store.get_user(claims["sub"], session_version=claims["ver"])
             if user is None:
                 raise failure
+            auth_mark(done=True)
             request.state.session_version = claims["ver"]
             return user
         except jwt.InvalidTokenError:

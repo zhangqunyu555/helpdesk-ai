@@ -57,6 +57,14 @@ def combine(windows):
         "intended_flows": sum(w["intended_flows"] for w in windows),
         "completed_flows": len(durations),
         "flow_p95_ms": percentile(durations, 95),
+        "phases": {
+            name: {
+                f"p{q}_ms": percentile([r[name] for r in rows if name in r], q)
+                for q in (50, 95, 99, 100)
+            }
+            for name in ("before_auth_ms", "auth_end_ms", "sql_ms", "max_sql_ms")
+            if any(name in r for r in rows)
+        },
         "paired_timings": {
             "count": len(app),
             "app_p95_ms": percentile([r["server_ms"] for r in app], 95),

@@ -3,6 +3,7 @@
 import json
 import logging
 from contextvars import ContextVar
+from dataclasses import dataclass, field
 from time import perf_counter
 from uuid import uuid4
 
@@ -17,6 +18,7 @@ from prometheus_client import (
     Histogram,
     generate_latest,
 )
+from sqlalchemy import event
 
 http_log = logging.getLogger("helpdesk.http")
 if not http_log.hasHandlers():
@@ -24,6 +26,53 @@ if not http_log.hasHandlers():
     http_log.setLevel(logging.INFO)
 
 request_id = ContextVar("request_id", default="")
+
+
+@dataclass
+class Phases:
+    start: float
+    before_auth_ms: float | None = None
+    auth_end_ms: float | None = None
+    sql: list[float] = field(default_factory=list)
+
+    def timings(self):
+        result = {
+            "sql_calls": len(self.sql),
+            "sql_ms": round(sum(self.sql), 2),
+            "max_sql_ms": round(max(self.sql, default=0), 2),
+        }
+        for key in ("before_auth_ms", "auth_end_ms"):
+            value = getattr(self, key)
+            if value is not None:
+                result[key] = round(value, 2)
+        return result
+
+
+_phases: ContextVar[Phases | None] = ContextVar("helpdesk.request.phases", default=None)
+
+
+def auth_mark(*, done=False):
+    phases = _phases.get()
+    if phases is not None:
+        ms = (perf_counter() - phases.start) * 1000
+        if done:
+            phases.auth_end_ms = ms
+        else:
+            phases.before_auth_ms = ms
+
+
+def instrument_sql(engine):
+    """Count completed driver calls without retaining statement text or bind values."""
+
+    @event.listens_for(engine, "before_cursor_execute")
+    def before(_conn, _cursor, _stmt, _params, context, _many):
+        context._helpdesk_start = perf_counter()
+
+    @event.listens_for(engine, "after_cursor_execute")
+    def after(_conn, _cursor, _stmt, _params, context, _many):
+        phases = _phases.get()
+        if phases is not None:
+            phases.sql.append((perf_counter() - context._helpdesk_start) * 1000)
 
 
 class Telemetry:
@@ -109,6 +158,8 @@ class Telemetry:
         rid = uuid4().hex
         token = request_id.set(rid)
         start = perf_counter()
+        phases = Phases(start)
+        phases_token = _phases.set(phases)
         status = 500
         method = (
             request.method
@@ -151,6 +202,7 @@ class Telemetry:
             self.requests.labels(route, method, str(status)).inc()
             self.latency.labels(route).observe(seconds)
             request_id.reset(token)
+            _phases.reset(phases_token)
             if status >= 400 or route not in ("/health", "/readyz", "/metrics"):
                 http_log.log(
                     logging.ERROR if status >= 500 else logging.INFO,
@@ -162,6 +214,7 @@ class Telemetry:
                             "status": status,
                             "duration_ms": round(seconds * 1000, 2),
                             "error_class": error_class,
+                            **phases.timings(),
                         },
                         separators=(",", ":"),
                     ),

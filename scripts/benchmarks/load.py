@@ -108,6 +108,20 @@ def join_timings(rows, logs):
             and math.isfinite(duration)
         ):
             request["server_ms"] = duration
+            for name in (
+                "sql_calls",
+                "sql_ms",
+                "max_sql_ms",
+                "before_auth_ms",
+                "auth_end_ms",
+            ):
+                number = data.get(name)
+                if (
+                    type(number) in (int, float)
+                    and math.isfinite(number)
+                    and number >= 0
+                ):
+                    request[name] = number
             if match:
                 request["backend"] = int(match[1])
     paired = [r for r in rows if "server_ms" in r]
