@@ -177,14 +177,16 @@ class Index:
         if not self.lock.acquire(blocking=False):
             return None
         try:
-            vector = self.encoder.encode([PROMPT + query])[0]
-            if not np.isfinite(vector).all():
+            # One batch, two views of the same full text. Keep one score per
+            # section, never two competing rows for one piece of evidence.
+            vectors = self.encoder.encode([PROMPT + query, query])
+            if not np.isfinite(vectors).all():
                 return None
             matches = []
             for key in (team, None):
                 if key in self.groups:
                     numbers, matrix = self.groups[key]
-                    scores = matrix @ vector
+                    scores = (matrix @ vectors.T).max(axis=1)
                     # Stable tie-breaking follows the deterministic snapshot row order.
                     for index in np.argsort(-scores, kind="stable")[:12]:
                         if scores[index] >= 0.5:
