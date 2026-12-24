@@ -184,6 +184,37 @@ def _align_device(plan, message, existing):
     return plan
 
 
+def _confirmed_device(plan, turns):
+    # Only the server can delimit turns. A previous "site / asset" string on
+    # its own could equally well be a location with a room identifier.
+    if len(turns) < 2:
+        return plan
+    confirmed = re.fullmatch(
+        r"设备(?:编号|代号|号)?\s*(?:是|为|[:：])\s*([A-Za-z0-9-]+)\s*[。.]?",
+        turns[-1].strip(),
+    )
+    if not confirmed or not DEVICE_CODE.fullmatch(confirmed[1]):
+        return plan
+    code = confirmed[1]
+    if DEVICE_CODE.findall(plan.device) != [code]:
+        return plan.model_copy(update={"device": ""})
+    suffix = re.fullmatch(r"([^|｜/／]+?)\s*[|｜/／]\s*" + re.escape(code), plan.site)
+    if not suffix:
+        return plan
+    original = re.escape(plan.site) + r"(?![A-Za-z0-9-])"
+    if not any(re.search(original, part) for part in turns[:-1]):
+        return plan.model_copy(update={"site": ""})
+    site = suffix[1].strip()
+    named = r"""(?:位置|地点|区域|地址)\s*(?:是|为|叫|[:：])?\s*[‘“「'"]?""" + original
+    if (
+        not site
+        or DEVICE_CODE.search(site)
+        or any(re.search(named, part) for part in turns[:-1])
+    ):
+        return plan
+    return plan.model_copy(update={"site": site})
+
+
 UNKNOWN = {
     "device": r"(?:不知道|不确定|不清楚|无法确认|没法确定).{0,6}哪一?台",
     "site": (
@@ -475,6 +506,7 @@ async def reply(
     )
     if not read_only:
         plan = _align_device(plan, message, existing)
+        plan = _confirmed_device(plan, turns)
     issues = [] if read_only else _blockers(plan, message, existing, turns)
     trace.append(
         {

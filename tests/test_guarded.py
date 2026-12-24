@@ -511,3 +511,88 @@ def test_a_missing_fact_mixed_request_or_a_declined_read_still_blocks_lookup(
     reply = ask(desk, model, request_text)
     assert reply["blocking_issues"] and not reply["draft"]
     assert not reply["sources"] and not reply["metrics"]["tool_calls"]
+
+
+@pytest.mark.parametrize(
+    "site,confirmation,wanted",
+    [
+        ("会议室｜X33", "设备编号是 X33。", "会议室"),
+        ("会议室/X33", "设备代号：X33", "会议室"),
+        ("会议室 | X33", "设备为 X33。", "会议室"),
+        ("会议室/X33", "继续。", "会议室/X33"),
+        ("会议室/X33", "设备编号是 Y22。", None),
+        ("会议室/B207", "设备编号是 X33。", "会议室/B207"),
+        ("B207/X33", "设备编号是 X33。", "B207/X33"),
+        ("会议室/X330", "设备编号是 X33。", "会议室/X330"),
+    ],
+)
+def test_explicit_device_confirmation_can_remove_only_the_duplicate_site_suffix(
+    desk, site, confirmation, wanted
+):
+    from helpdesk.memory import MemoryUse
+
+    first_text = f"{site} 频繁断网，工单请保留用户原话。设备标签 X33。"
+    first = ask(
+        desk,
+        Script({**PLAN, "device": "", "site": site, "missing": ["device"]}),
+        first_text,
+        memory=MemoryUse(keep_revision="empty"),
+    )
+    assert not first["draft"]
+    last = ask(
+        desk,
+        Script({**PLAN, "site": site}),
+        confirmation,
+        memory=MemoryUse(resume_revision=first["memory"]["context_revision"]),
+    )
+    if wanted is None:
+        assert not last["draft"] and last["blocking_issues"]
+        return
+    text = last["draft"]["description"]
+    assert text.splitlines()[0] == "设备 X33 · 地点 " + wanted
+    assert first_text in text and confirmation in text
+
+
+def test_inline_separator_is_not_a_confirmed_later_turn(desk):
+    raw = "会议室/X33 频繁断网。请生成草稿。\n补充：设备编号是 X33。"
+    reply = ask(desk, Script({**PLAN, "site": "会议室/X33"}), raw)
+    assert reply["draft"]["description"].splitlines()[0].endswith("会议室/X33")
+
+
+@pytest.mark.parametrize(
+    "location", ["地点为会议室/X33", "地址叫会议室/X33", "位置是「会议室/X33」"]
+)
+def test_explicitly_named_location_can_legitimately_contain_a_code(desk, location):
+    from helpdesk.memory import MemoryUse
+
+    first = ask(
+        desk,
+        Script({**PLAN, "site": "会议室/X33", "device": "", "missing": ["device"]}),
+        f"{location}，频繁断网。需要报修。",
+        memory=MemoryUse(keep_revision="empty"),
+    )
+    last = ask(
+        desk,
+        Script({**PLAN, "site": "会议室/X33"}),
+        "设备编号是 X33。",
+        memory=MemoryUse(resume_revision=first["memory"]["context_revision"]),
+    )
+    assert last["draft"]["description"].splitlines()[0].endswith("会议室/X33")
+
+
+def test_confirmed_device_does_not_truncate_another_location_identifier(desk):
+    from helpdesk.memory import MemoryUse
+
+    first = ask(
+        desk,
+        Script({**PLAN, "site": "会议室/X330", "device": "", "missing": ["device"]}),
+        "会议室/X330 频繁断网。需要报修。",
+        memory=MemoryUse(keep_revision="empty"),
+    )
+    last = ask(
+        desk,
+        Script({**PLAN, "site": "会议室/X33"}),
+        "设备编号是 X33。",
+        memory=MemoryUse(resume_revision=first["memory"]["context_revision"]),
+    )
+    assert not last["draft"] and last["blocking_issues"]
