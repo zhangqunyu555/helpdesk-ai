@@ -1,0 +1,98 @@
+{
+  "build_seconds": 21.675,
+  "documents": 10000,
+  "integrity_test": true,
+  "measurements": {
+    "hybrid": {
+      "all": {
+        "evidence_top_1": 15,
+        "evidence_top_3": 18,
+        "p50_ms": 5.87,
+        "p95_ms": 86.83,
+        "p99_ms": 86.83,
+        "samples": 18
+      },
+      "grounded": {
+        "evidence_top_1": 6,
+        "evidence_top_3": 6,
+        "p50_ms": 1.1,
+        "p95_ms": 29.19,
+        "p99_ms": 29.19,
+        "samples": 6
+      },
+      "reference": {
+        "evidence_top_1": 6,
+        "evidence_top_3": 6,
+        "p50_ms": 16.73,
+        "p95_ms": 18.03,
+        "p99_ms": 18.03,
+        "samples": 6
+      },
+      "semantic": {
+        "evidence_top_1": 3,
+        "evidence_top_3": 6,
+        "p50_ms": 5.83,
+        "p95_ms": 86.83,
+        "p99_ms": 86.83,
+        "samples": 6
+      }
+    },
+    "lexical": {
+      "all": {
+        "evidence_top_1": 13,
+        "evidence_top_3": 13,
+        "p50_ms": 0.98,
+        "p95_ms": 96.59,
+        "p99_ms": 96.59,
+        "samples": 18
+      },
+      "grounded": {
+        "evidence_top_1": 6,
+        "evidence_top_3": 6,
+        "p50_ms": 2.63,
+        "p95_ms": 96.59,
+        "p99_ms": 96.59,
+        "samples": 6
+      },
+      "reference": {
+        "evidence_top_1": 6,
+        "evidence_top_3": 6,
+        "p50_ms": 17.3,
+        "p95_ms": 18.53,
+        "p99_ms": 18.53,
+        "samples": 6
+      },
+      "semantic": {
+        "evidence_top_1": 1,
+        "evidence_top_3": 1,
+        "p50_ms": 0.47,
+        "p95_ms": 17.24,
+        "p99_ms": 17.24,
+        "samples": 6
+      }
+    }
+  },
+  "packages": {
+    "numpy": "2.4.1",
+    "safetensors": "0.7.0",
+    "torch": "2.9.1",
+    "transformers": "5.3.0"
+  },
+  "snapshot": {
+    "encoder": {
+      "config.json": "3853a7979202c348751b753e36f579c41d8da7d36af617d3d907e1fc9b441f2a",
+      "model.safetensors": "354763b9b1357bc9c44f62c6be2276321081ed2567773608c0d0785b61d5a026",
+      "special_tokens_map.json": "b6d346be366a7d1d48332dbc9fdf3bf8960b5d879522b7799ddba59e76237ee3",
+      "tokenizer.json": "48cea5d44424912a6fd1ea647bf4fe50b55ab8b1e5879c3275f80e339e8fae26",
+      "tokenizer_config.json": "e6f3b96db926a37d4039995fbf5ad17de158dfb8f6343d607e4dbaad18d75f5a",
+      "vocab.txt": "45bbac6b341c319adc98a532532882e91a9cefc0329aa57bac9ae761c27b291c"
+    },
+    "files": {
+      "sections.jsonl": "89c10b3f38bc39f7921373d5af7f2f613155d861fbbff53f8092caf459cbdeab",
+      "vectors.f32": "e6fd93e41aae3169ebce55d0158107f683fadac0209e72081135d148f17ebaa2"
+    },
+    "format": "bge-zh-sections-v1",
+    "sections": 10040
+  },
+  "split": "dev"
+}

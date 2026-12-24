@@ -1,0 +1,41 @@
+{
+  "codes": {
+    "201": 48
+  },
+  "created": 48,
+  "drafts": 48,
+  "manifest": {
+    "client_httpx": "0.28.1",
+    "client_python": "3.11.15",
+    "docker": "29.7.2 aarch64 cpus=10 memory=8319504384",
+    "harness": {
+      "scripts/benchmark.py": "cec9513833a9d31e2bc234f08c8d7c3eceb31d509d2bbaff62fcf26e7b284e3b",
+      "scripts/benchmarks/challenge.py": "3ce1466df48d3f821f8e862cea43027d77dde9bbb933c9a740f2c0f9690512c8",
+      "scripts/benchmarks/field_score.py": "1d6e813d304b1f023ca4162c9d3497307ef6e15855ca87a67bedeb40014f5909",
+      "scripts/benchmarks/fixtures.py": "82161d9f3ae2078878a3afc2c7e6e9e70b4f4c3d624ba046df8811db34d86fcf",
+      "scripts/benchmarks/fresh.py": "df557b57f8ebd0a49cf4b4495497e2d408528feaacab8355891750ceccf82354",
+      "scripts/benchmarks/load.py": "fdcc09102430340ed1b052d087936891a152002f2292b2a1b223212aa522a884",
+      "scripts/benchmarks/loopback.py": "c54d9c85f774d960a32adba6833e21a624f50ca4aa63cc74768eb18017d9e26a",
+      "scripts/benchmarks/resources.py": "d68c2f8b7d630c1b3b3dd6d9fb986b2673ccff5fc90c3fa628a9a394f5c62718",
+      "scripts/benchmarks/scenarios.py": "925ec565618301ca98c4634c3f157a031ecbbd8b95c79adc1d4df8c65eedd8d2",
+      "scripts/benchmarks/transfer.py": "fc75ab5e7643012d4e546f6a7cef029d846b3b95b6444412da545327773899b3",
+      "scripts/benchmarks/visits.py": "7a55684ee123226447621e20d5d6cb8a2fc906234278665286613286d06e0bfa",
+      "scripts/manual_replay.py": "afbdb17ded3300ab9e0bec6dc35c1baee562b8588a832bb89ce89c2555e715d2",
+      "scripts/resilience.py": "c0e7292b625a4d04ff756c10bc04584bad00439e1935f19a65fae2ad4e7e2795",
+      "scripts/stack_check.py": "8cfa50202ef8c78663abe875ddd75b9eb120d46caa3acc93223994a07ffdea12"
+    },
+    "ingress_files": {
+      "compose.ha.yaml": "9c5867479fbbe8b787c99f12310670bfb1ece760888314c7a2a17a2fbf0afa60",
+      "deploy/haproxy.cfg": "89991aa2f820f9aefdd26754260f113bcc85600bcc7b943552ba51a3c22b9770"
+    },
+    "model": "off",
+    "replicas": 2,
+    "revision": "85900c680d2006dd48bb90188a3c60d6d3d3430b",
+    "rounds": 12
+  },
+  "pairs": 24,
+  "receipts": 0,
+  "repeat_second_p95_ms": 9.995,
+  "tickets": 0,
+  "unique": 0
+}

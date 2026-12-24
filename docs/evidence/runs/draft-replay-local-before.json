@@ -1,0 +1,78 @@
+{
+  "groups": {
+    "overlap": {
+      "accepted": 16,
+      "busy": 0,
+      "complete": 0,
+      "duplicates": 8,
+      "http": {
+        "codes": {
+          "200": 16
+        },
+        "ok": 16,
+        "over_500ms": 16,
+        "p50_ms": 1132.75,
+        "p95_ms": 2062.97,
+        "p99_ms": 2062.97,
+        "sent": 16,
+        "success_p95_ms": 2062.97
+      },
+      "pairs": 8,
+      "readable": 0,
+      "recovered": 0
+    },
+    "repeat": {
+      "accepted": 16,
+      "busy": 0,
+      "complete": 0,
+      "duplicates": 8,
+      "http": {
+        "codes": {
+          "200": 16
+        },
+        "ok": 16,
+        "over_500ms": 16,
+        "p50_ms": 998.27,
+        "p95_ms": 2892.35,
+        "p99_ms": 2892.35,
+        "sent": 16,
+        "success_p95_ms": 2892.35
+      },
+      "pairs": 8,
+      "readable": 0,
+      "recovered": 0
+    }
+  },
+  "harness": {
+    "benchmark.py": "687c67d1c6d60ac8a4768e4d826bb8325dda713e619c333f6bb3257ecda59a21",
+    "cluster_eval.py": "890ddceabe0c07134b03759b23fe088260aedbbaea1e4086433475777e03723f",
+    "draft_replay.py": "d3bbf7ce73fb380bcad62440bfc0d7618c1bd91f788b1e099ccd961392b2d978",
+    "integration.py": "97a845ae10e9e84cf71c8840251732486afbfbe5eba9a453f35f61b6e5d40357",
+    "local_provider.py": "ca0a868f8f41cdf59bf85c3120dff88fd970367399248b074d994d2e96dad359"
+  },
+  "mode": "local-model",
+  "model": "mlx/Qwen3-4B-Instruct-2507-4bit@50d4277-mlx-lm0.32.2-t0",
+  "processes": 2,
+  "provider_limit": 2,
+  "proxy": {
+    "accepted": 32,
+    "active": 0,
+    "failed": 0,
+    "limited": 0,
+    "offered": 32,
+    "peak": 2
+  },
+  "revision": "7ff8ca2b918547ecc4b0b9993ce482514aad2210",
+  "sql": {
+    "drafts": 32,
+    "receipts": null,
+    "tickets": 0
+  },
+  "synthetic": true,
+  "usage": {
+    "input": 10816,
+    "output": 1120,
+    "reported": 32,
+    "unreported": 0
+  }
+}

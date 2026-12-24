@@ -1,0 +1,89 @@
+{
+  "burst": {
+    "codes": {
+      "200": 6,
+      "429": 18
+    },
+    "ok": 6,
+    "over_500ms": 6,
+    "p50_ms": 13.68,
+    "p95_ms": 1545.51,
+    "p99_ms": 1545.56,
+    "sent": 24,
+    "success_p95_ms": 1545.56
+  },
+  "continuation": {
+    "calls": [
+      1,
+      1
+    ],
+    "confirmed": 1,
+    "replayed": 1,
+    "reported_tokens": [
+      null,
+      null
+    ],
+    "verified_citations": 1
+  },
+  "harness": {
+    "benchmark.py": "687c67d1c6d60ac8a4768e4d826bb8325dda713e619c333f6bb3257ecda59a21",
+    "benchmarks/load.py": "a877cf11b046ea7f330a6769c555c1dd619a363904e3b277ea0c27a6f74069be",
+    "cluster_eval.py": "890ddceabe0c07134b03759b23fe088260aedbbaea1e4086433475777e03723f",
+    "integration.py": "97a845ae10e9e84cf71c8840251732486afbfbe5eba9a453f35f61b6e5d40357",
+    "local_provider.py": "ca0a868f8f41cdf59bf85c3120dff88fd970367399248b074d994d2e96dad359",
+    "resilience.py": "c0e7292b625a4d04ff756c10bc04584bad00439e1935f19a65fae2ad4e7e2795"
+  },
+  "measured_tokens": null,
+  "mode": "scripted",
+  "model": null,
+  "offered_per_round": 8,
+  "paced": {
+    "codes": {
+      "200": 18
+    },
+    "ok": 18,
+    "over_500ms": 0,
+    "p50_ms": 190.82,
+    "p95_ms": 197.19,
+    "p99_ms": 197.19,
+    "sent": 18,
+    "success_p95_ms": 197.19
+  },
+  "peak_accepted_at_provider": 2,
+  "processes": 2,
+  "provider": {
+    "accepted": 24,
+    "failed": 0,
+    "limited": 0,
+    "offered": 24
+  },
+  "provider_limit": 2,
+  "read_only_search": {
+    "codes": {
+      "200": 24
+    },
+    "ok": 24,
+    "over_500ms": 0,
+    "p50_ms": 33.12,
+    "p95_ms": 38.29,
+    "p99_ms": 38.78,
+    "sent": 24,
+    "success_p95_ms": 38.29
+  },
+  "rejections": {
+    "AI_CLUSTER_BUSY": 18
+  },
+  "revision": "8bde8a4c972f6d12f898bbde619b5bb1fa199990",
+  "rounds": 3,
+  "rows_with_usage": 0,
+  "sql": {
+    "confirmed": 25,
+    "distinct_sources": 25,
+    "drafts": 25,
+    "receipts": 25,
+    "ticket_events": 25,
+    "tickets": 25
+  },
+  "synthetic": true,
+  "synthetic_burst_delay_s": 1.5
+}

@@ -1,0 +1,91 @@
+{
+  "revision": "0ff510aaaeb0542e25e0eeb03202fa99145e59e5",
+  "model": "mlx/Qwen3-4B-Instruct-2507-4bit@50d4277-mlx-lm0.32.2-t0",
+  "browser": "Chrome (Playwright)",
+  "setup": "One disposable SQLite demo, locally encoded seed documents, three isolated requester pages and a staff page, one local model server",
+  "synthetic": true,
+  "source": "frontend/scripts/verify-local-model.cjs",
+  "result": {
+    "steps": [
+      {
+        "browser_ms": 1327,
+        "api_ms": 1285.82,
+        "tokens": 374,
+        "model_calls": 1,
+        "tool_calls": 0,
+        "blockers": 1,
+        "citations": 0,
+        "saved": false
+      },
+      {
+        "browser_ms": 3778,
+        "api_ms": 3737.17,
+        "tokens": 795,
+        "model_calls": 2,
+        "tool_calls": 1,
+        "blockers": 0,
+        "citations": 1,
+        "saved": true
+      }
+    ],
+    "searches": [
+      {
+        "method": "hybrid",
+        "model_calls": 0,
+        "first": "alpha-network"
+      },
+      {
+        "method": "lexical",
+        "model_calls": 0,
+        "first": "alpha-network"
+      }
+    ],
+    "reference": {
+      "browser_ms": 5117,
+      "api_ms": 5077.99,
+      "tokens": 706,
+      "model_calls": 2,
+      "tool_calls": 1,
+      "blockers": 0,
+      "citations": 1,
+      "saved": false
+    },
+    "spot": {
+      "warning": "以下为相近手册的候选原文，请先核对设备型号和故障现象。",
+      "clarify": {
+        "browser_ms": 1635,
+        "api_ms": 1601.42,
+        "tokens": 404,
+        "model_calls": 1,
+        "tool_calls": 0,
+        "blockers": 1,
+        "citations": 0,
+        "saved": false,
+        "issue": "请说明实际观察到的故障现象。"
+      },
+      "label": {
+        "browser_ms": 1674,
+        "api_ms": 1634.53,
+        "tokens": 395,
+        "model_calls": 1,
+        "tool_calls": 0,
+        "blockers": 0,
+        "citations": 0,
+        "saved": true,
+        "title": "R801 盘点手持机 · 同步后清单变空",
+        "header": "设备 R801 盘点手持机 · 地点 库区 B206",
+        "original_in_editor": true
+      }
+    },
+    "confirms": 1,
+    "dispatch": {
+      "header": "设备 A100 · 地点 二楼会议室",
+      "events": 3,
+      "unchanged": true
+    },
+    "resolved": true,
+    "history": true,
+    "frontendErrors": []
+  },
+  "encoder": "BAAI/bge-small-zh-v1.5@7999e1d3359715c523056ef9478215996d62a620"
+}

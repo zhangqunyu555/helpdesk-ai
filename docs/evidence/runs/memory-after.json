@@ -1,0 +1,37 @@
+{
+  "before": false,
+  "cases": 30,
+  "database": {
+    "drafts": 120,
+    "tickets": 0
+  },
+  "latency": {
+    "first_ms": {
+      "p50": 3.0,
+      "p95": 3.39
+    },
+    "profile_ms": {
+      "p50": 3.72,
+      "p95": 3.98
+    },
+    "retype_ms": {
+      "p50": 3.31,
+      "p95": 3.58
+    },
+    "second_ms": {
+      "p50": 3.79,
+      "p95": 4.98
+    }
+  },
+  "results": {
+    "all_facts": 30,
+    "first_asked": 30,
+    "no_implicit_reuse": 30,
+    "one_use": 30,
+    "profile_all": 30,
+    "retyped_all": 30,
+    "withdrawn": 30
+  },
+  "revision": "d0deead4c3f25330ac388a5faed44b9e78be484e",
+  "setup": "FastAPI TestClient, two app objects sharing SQLite, deterministic fake mode, no provider"
+}

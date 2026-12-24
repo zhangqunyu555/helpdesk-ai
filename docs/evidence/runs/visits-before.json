@@ -1,0 +1,280 @@
+{
+  "arrival_lag_p95_ms": 2.21,
+  "backend_counts": {
+    "1": 569,
+    "2": 567
+  },
+  "by_route": {
+    "agent_list": {
+      "codes": {
+        "200": 120
+      },
+      "ok": 120,
+      "over_500ms": 0,
+      "p50_ms": 7.8,
+      "p95_ms": 88.65,
+      "p99_ms": 151.26,
+      "sent": 120,
+      "success_p95_ms": 88.65
+    },
+    "claim": {
+      "codes": {
+        "200": 40
+      },
+      "ok": 40,
+      "over_500ms": 0,
+      "p50_ms": 12.71,
+      "p95_ms": 21.68,
+      "p99_ms": 239.48,
+      "sent": 40,
+      "success_p95_ms": 21.68
+    },
+    "confirm": {
+      "codes": {
+        "201": 40
+      },
+      "ok": 40,
+      "over_500ms": 0,
+      "p50_ms": 12.46,
+      "p95_ms": 33.28,
+      "p99_ms": 169.96,
+      "sent": 40,
+      "success_p95_ms": 33.28
+    },
+    "draft": {
+      "codes": {
+        "201": 40
+      },
+      "ok": 40,
+      "over_500ms": 0,
+      "p50_ms": 6.61,
+      "p95_ms": 23.36,
+      "p99_ms": 99.72,
+      "sent": 40,
+      "success_p95_ms": 23.36
+    },
+    "history": {
+      "codes": {
+        "200": 40
+      },
+      "ok": 40,
+      "over_500ms": 0,
+      "p50_ms": 8.11,
+      "p95_ms": 19.79,
+      "p99_ms": 154.0,
+      "sent": 40,
+      "success_p95_ms": 19.79
+    },
+    "login": {
+      "codes": {
+        "200": 208
+      },
+      "ok": 208,
+      "over_500ms": 0,
+      "p50_ms": 37.78,
+      "p95_ms": 145.31,
+      "p99_ms": 240.16,
+      "sent": 208,
+      "success_p95_ms": 145.31
+    },
+    "old_detail": {
+      "codes": {
+        "200": 80
+      },
+      "ok": 80,
+      "over_500ms": 0,
+      "p50_ms": 6.09,
+      "p95_ms": 18.4,
+      "p99_ms": 138.36,
+      "sent": 80,
+      "success_p95_ms": 18.4
+    },
+    "old_history": {
+      "codes": {
+        "200": 80
+      },
+      "ok": 80,
+      "over_500ms": 0,
+      "p50_ms": 7.01,
+      "p95_ms": 34.28,
+      "p99_ms": 177.18,
+      "sent": 80,
+      "success_p95_ms": 34.28
+    },
+    "resolve": {
+      "codes": {
+        "200": 40
+      },
+      "ok": 40,
+      "over_500ms": 0,
+      "p50_ms": 11.04,
+      "p95_ms": 134.49,
+      "p99_ms": 170.53,
+      "sent": 40,
+      "success_p95_ms": 134.49
+    },
+    "retry": {
+      "codes": {
+        "200": 8
+      },
+      "ok": 8,
+      "over_500ms": 0,
+      "p50_ms": 4.67,
+      "p95_ms": 178.84,
+      "p99_ms": 178.84,
+      "sent": 8,
+      "success_p95_ms": 178.84
+    },
+    "search": {
+      "codes": {
+        "200": 120
+      },
+      "ok": 120,
+      "over_500ms": 120,
+      "p50_ms": 570.66,
+      "p95_ms": 703.62,
+      "p99_ms": 1000.57,
+      "sent": 120,
+      "success_p95_ms": 703.62
+    },
+    "summary": {
+      "codes": {
+        "200": 120
+      },
+      "ok": 120,
+      "over_500ms": 120,
+      "p50_ms": 922.36,
+      "p95_ms": 1088.2,
+      "p99_ms": 1176.46,
+      "sent": 120,
+      "success_p95_ms": 1088.2
+    },
+    "user_list": {
+      "codes": {
+        "200": 200
+      },
+      "ok": 200,
+      "over_500ms": 0,
+      "p50_ms": 17.54,
+      "p95_ms": 132.12,
+      "p99_ms": 159.64,
+      "sent": 200,
+      "success_p95_ms": 132.12
+    }
+  },
+  "last_response_s": 335.993,
+  "manifest": {
+    "application_files": {
+      "Dockerfile": "f98d6b4cb2a4e6cb1385919a31398f0d7b9963fda060065fb69c5ea5a48b0cd9",
+      "compose.yaml": "2c5ca5d20751f2ae7539ff1280bf62c54823f832f6b3c9dfe641e5fef7641d5b",
+      "helpdesk/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "helpdesk/accounts.py": "fb0a833ce7564b1c5ae927d22bb6851246dc063e4b36a679d5cebcfb9a80f112",
+      "helpdesk/ai_service.py": "12ce1b0f69b28c08bca8150c9c718f8a1ac6dedc008a50d2363bfda65ee617ec",
+      "helpdesk/body_limit.py": "e50283d5f0fe3a6eccbba2864e17bfb44c665f686ce2f042c77cf4e0fb491595",
+      "helpdesk/config.py": "858ee4dd94bc019594f3f9da1e6024928f52dbd92fc275ba98893e9f4585fb68",
+      "helpdesk/evaluation.py": "a90e5d930d49031c4e7e5a08752a878ce4414e5ab2e5f3f9e05d43fee205b270",
+      "helpdesk/graph_lab.py": "676ea0e38aa9243fffc1a7bd5c76ec5eea50025e8af265b852d955c11dc7fea9",
+      "helpdesk/jobs.py": "261877b8455dbf55ee637f31a0bc3ba7d5638f7a9bdf4d7626cf15188ea9004d",
+      "helpdesk/observability.py": "faef10caa0016eb46ec5bf8922f46444876ae90e9c6915ace350329d69cf1e14",
+      "helpdesk/resources.py": "cc8ede70c29d91c898496c6e33a08e6455f7c4a4381eae227a9d71a19d327ff4",
+      "helpdesk/retrieval.py": "5eca4aec1689ba0ea99f2e58774cd3c4c7b5526a5d316d346507ccad6ad7b080",
+      "helpdesk/store.py": "42afc0fdb9b7412c20c7721aa8a5ca78e5ebe1682a43530e34bf43212eebe7f0",
+      "helpdesk/worker.py": "14ec44749a4ede5443ccf4e8f857c2b189b85f672831ed336fecbb370dd0eb5f",
+      "main.py": "7c6e72d752e635cfa3ed743b581bc64f47dd2a49f23fca8e3993ce869355387b",
+      "migrations/versions/001_baseline.py": "20b87099e37807c64628677fc34051c869bd9cc1ef23a37c059531105d9a1630",
+      "migrations/versions/002_jobs_indexes.py": "e006c5481f611b743eee08da5beb0efb51d892d03b58447217e13886e9a02bb1",
+      "migrations/versions/003_draft_history.py": "2aade00eebe36e073391913b6ce19e44ac01d7b73c31e2dee57b31c49e341aac",
+      "migrations/versions/004_ticket_history.py": "1b35aa6afd7053e2041cd189cea628686972dc838d5fdce0258fd6aa286893f8",
+      "migrations/versions/005_sessions.py": "c2d326556d62916166588f95176da02a0ef8033718395a73a95197399c5fd661",
+      "migrations/versions/006_draft_evidence.py": "d80d6b10a1b7b44c984af77964decddf46195f4852429fc2b148599238c63946",
+      "requirements.txt": "702191b4f1e8fd82b0c7be940f44253772acc36483ada19dffb4f36bfe30337a"
+    },
+    "client_httpx": "0.28.1",
+    "client_python": "3.11.15",
+    "docker": "29.7.2 aarch64 cpus=10 memory=8319504384",
+    "gateway": true,
+    "harness": {
+      "scripts/benchmark.py": "687c67d1c6d60ac8a4768e4d826bb8325dda713e619c333f6bb3257ecda59a21",
+      "scripts/benchmarks/challenge.py": "3ce1466df48d3f821f8e862cea43027d77dde9bbb933c9a740f2c0f9690512c8",
+      "scripts/benchmarks/field_score.py": "1d6e813d304b1f023ca4162c9d3497307ef6e15855ca87a67bedeb40014f5909",
+      "scripts/benchmarks/fixtures.py": "5960e29d14b6ddf4f80ed2c15c02ecbd65e0d072c1bcf0add672f0cbbebe08ea",
+      "scripts/benchmarks/load.py": "a877cf11b046ea7f330a6769c555c1dd619a363904e3b277ea0c27a6f74069be",
+      "scripts/benchmarks/loopback.py": "c54d9c85f774d960a32adba6833e21a624f50ca4aa63cc74768eb18017d9e26a",
+      "scripts/benchmarks/resources.py": "d68c2f8b7d630c1b3b3dd6d9fb986b2673ccff5fc90c3fa628a9a394f5c62718",
+      "scripts/benchmarks/scenarios.py": "5704886de7f9e921fda1a2cf5a8a43fa4b0a873b98d4fab6fc360b10beb7e3a6",
+      "scripts/benchmarks/transfer.py": "fc75ab5e7643012d4e546f6a7cef029d846b3b95b6444412da545327773899b3",
+      "scripts/benchmarks/visits.py": "7a55684ee123226447621e20d5d6cb8a2fc906234278665286613286d06e0bfa",
+      "scripts/stack_check.py": "8cfa50202ef8c78663abe875ddd75b9eb120d46caa3acc93223994a07ffdea12",
+      "scripts/visits.py": "b4ec5203f9fc87a991c94272f7a203fb4fafb650a505dd4a2f785353f8252ee5"
+    },
+    "ingress_files": {
+      "compose.ha.yaml": "9c5867479fbbe8b787c99f12310670bfb1ece760888314c7a2a17a2fbf0afa60",
+      "deploy/haproxy.cfg": "89991aa2f820f9aefdd26754260f113bcc85600bcc7b943552ba51a3c22b9770"
+    },
+    "manuals": 10000,
+    "model": "off",
+    "replicas": 2,
+    "revision": "d6ca8018c43c60fb4c20bef03f0272a566659404",
+    "scale": "large",
+    "seed": 20261224,
+    "staff": 8,
+    "started": "2026-12-24T13:15:44.737310+00:00",
+    "tickets": 1000000,
+    "visitors": 200
+  },
+  "not_sent": 0,
+  "paths": {
+    "follow": {
+      "arrived": 80,
+      "completed": 80,
+      "successful_elapsed_p95_ms": 10018.92,
+      "successful_http_sum_p95_ms": 283.15
+    },
+    "lookup": {
+      "arrived": 80,
+      "completed": 80,
+      "successful_elapsed_p95_ms": 6412.06,
+      "successful_http_sum_p95_ms": 775.86
+    },
+    "report": {
+      "arrived": 40,
+      "completed": 40,
+      "successful_elapsed_p95_ms": 43715.55,
+      "successful_http_sum_p95_ms": 1024.54
+    },
+    "staff": {
+      "arrived": 8,
+      "completed": 8,
+      "successful_elapsed_p95_ms": 291872.71,
+      "successful_http_sum_p95_ms": 15309.61
+    }
+  },
+  "peak_overlap": {
+    "requests": 8,
+    "sessions": 23
+  },
+  "planned": 1136,
+  "sent": {
+    "codes": {
+      "200": 1056,
+      "201": 80
+    },
+    "ok": 1136,
+    "over_500ms": 240,
+    "p50_ms": 19.89,
+    "p95_ms": 932.48,
+    "p99_ms": 1043.49,
+    "sent": 1136,
+    "success_p95_ms": 932.48
+  },
+  "sql": {
+    "broken_links": 0,
+    "confirmed": 40,
+    "events": 120,
+    "incomplete_histories": 0,
+    "receipts": 40,
+    "resolved": 40,
+    "sources": 40,
+    "tickets": 40
+  }
+}

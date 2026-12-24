@@ -1,0 +1,130 @@
+{
+  "baseline_reads_s": 27.601,
+  "candidate_reads_s": 2.435,
+  "dump_bytes": 482638773,
+  "dump_s": 3.799,
+  "from": "d6ca8018c43c60fb4c20bef03f0272a566659404",
+  "plans": {
+    "exact": {
+      "after": {
+        "largest_iterator_per_loop": 2.0,
+        "rows_returned_to_driver": 3,
+        "selected_statements": 2,
+        "tables": [
+          "documents",
+          "manual_postings"
+        ]
+      },
+      "before": {
+        "largest_iterator_per_loop": 10000.0,
+        "rows_returned_to_driver": 5000,
+        "selected_statements": 1,
+        "tables": [
+          "documents"
+        ]
+      }
+    },
+    "generic": {
+      "after": {
+        "largest_iterator_per_loop": 20000.0,
+        "rows_returned_to_driver": 10003,
+        "selected_statements": 2,
+        "tables": [
+          "documents",
+          "manual_postings"
+        ]
+      },
+      "before": {
+        "largest_iterator_per_loop": 10000.0,
+        "rows_returned_to_driver": 5000,
+        "selected_statements": 1,
+        "tables": [
+          "documents"
+        ]
+      }
+    },
+    "summary": {
+      "after": {
+        "largest_iterator_per_loop": 31.0,
+        "rows_returned_to_driver": 3,
+        "selected_statements": 1,
+        "tables": [
+          "ticket_counts"
+        ]
+      },
+      "before": {
+        "largest_iterator_per_loop": 500001.0,
+        "rows_returned_to_driver": 3,
+        "selected_statements": 1,
+        "tables": [
+          "tickets"
+        ]
+      }
+    }
+  },
+  "postings": 730000,
+  "probe_s": 1.304,
+  "queue_buckets": 61,
+  "replay_after_upgrade": true,
+  "restore_s": 47.048,
+  "restored_tables_matched": 10,
+  "revision": "8403a5f98b34969e8ca72b2c3bf44d8f8a9cf798",
+  "rollback_peer_denied": true,
+  "rollback_probe_s": 0.894,
+  "rollback_read_and_replay": true,
+  "scale": "large",
+  "seed_s": 53.976,
+  "sequential": {
+    "exact": {
+      "after": {
+        "max_ms": 4.16,
+        "p50_ms": 3.714,
+        "p95_ms": 4.025
+      },
+      "before": {
+        "max_ms": 579.877,
+        "p50_ms": 507.872,
+        "p95_ms": 538.73
+      },
+      "paired": 20
+    },
+    "generic": {
+      "after": {
+        "max_ms": 65.439,
+        "p50_ms": 40.693,
+        "p95_ms": 64.216
+      },
+      "before": {
+        "max_ms": 630.481,
+        "p50_ms": 545.078,
+        "p95_ms": 581.958
+      },
+      "paired": 20
+    },
+    "summary": {
+      "after": {
+        "max_ms": 2.397,
+        "p50_ms": 2.106,
+        "p95_ms": 2.347
+      },
+      "before": {
+        "max_ms": 152.707,
+        "p50_ms": 120.862,
+        "p95_ms": 135.01
+      },
+      "paired": 20
+    }
+  },
+  "source_rows": {
+    "events": 2700001,
+    "manuals": 10000,
+    "receipts": 1,
+    "tickets": 1000001
+  },
+  "source_schema": "006_draft_evidence",
+  "synthetic": true,
+  "target_schema": "010_draft_receipts",
+  "upgrade_s": 10.456,
+  "upgraded_tables_matched": 10,
+  "writers_paused": true
+}

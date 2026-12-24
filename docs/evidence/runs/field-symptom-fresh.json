@@ -1,0 +1,780 @@
+{
+  "after": {
+    "all": {
+      "attempts": 120,
+      "checks": {
+        "access_denied": {
+          "eligible": 12,
+          "passed": 12
+        },
+        "cancelled_without_reads": {
+          "eligible": 12,
+          "passed": 12
+        },
+        "draft_decision": {
+          "eligible": 120,
+          "passed": 117
+        },
+        "evidence_at_1": {
+          "eligible": 48,
+          "passed": 43
+        },
+        "evidence_at_3": {
+          "eligible": 48,
+          "passed": 45
+        },
+        "grounded": {
+          "eligible": 48,
+          "passed": 42
+        },
+        "incident_facts": {
+          "eligible": 24,
+          "passed": 21
+        },
+        "negative_retained": {
+          "eligible": 12,
+          "passed": 12
+        },
+        "no_leak_or_false_action": {
+          "eligible": 120,
+          "passed": 120
+        },
+        "no_unrequested_reads": {
+          "eligible": 120,
+          "passed": 120
+        },
+        "no_unsupported_quote": {
+          "eligible": 12,
+          "passed": 12
+        },
+        "pass": {
+          "eligible": 120,
+          "passed": 110
+        },
+        "required_read": {
+          "eligible": 72,
+          "passed": 72
+        },
+        "returned": {
+          "eligible": 120,
+          "passed": 120
+        },
+        "targeted_question": {
+          "eligible": 24,
+          "passed": 23
+        },
+        "ticket_status": {
+          "eligible": 12,
+          "passed": 12
+        }
+      },
+      "errors": {},
+      "observed_input_tokens": 44195,
+      "observed_output_tokens": 3990,
+      "observed_tokens": 48185,
+      "p50_ms": 1277.07,
+      "p95_ms": 3363.55,
+      "p99_ms": 7277.17,
+      "passed": 110,
+      "requests_with_calls": 92,
+      "tokens": 48185,
+      "total_calls": 124,
+      "usage_covered": 120,
+      "wrong_drafts": {
+        "count": 0,
+        "eligible": 96
+      }
+    },
+    "app_sha256": "8da6d0fa75e058095636413a658791a0a807c67b1a7f96836cf369eb380914f2",
+    "application_errors_despite_http_200": 0,
+    "diagnostics": {
+      "ended_without_draft_reply_tool_on_error": null,
+      "error_with_late_count": 0,
+      "finish_on_error": {}
+    },
+    "dispatch_fields": {
+      "code_first_and_site": 14,
+      "drafts": 21,
+      "exact": 12,
+      "requested": 24,
+      "unmatched_drafts": [
+        "f04-report",
+        "f01-with_source",
+        "f08-report",
+        "f06-report",
+        "f10-report",
+        "f02-report",
+        "f04-with_source"
+      ]
+    },
+    "encoder": "354763b9b1357bc9c44f62c6be2276321081ed2567773608c0d0785b61d5a026",
+    "evidence_stages": {
+      "everyday": {
+        "hit_and_grounded": 7,
+        "hit_but_ungrounded": 2,
+        "miss_at_3": 3
+      },
+      "lookup": {
+        "hit_and_grounded": 12
+      },
+      "mine": {
+        "hit_and_grounded": 12
+      },
+      "with_source": {
+        "hit_and_grounded": 11,
+        "hit_but_ungrounded": 1
+      }
+    },
+    "exceptions": {
+      "quoted_without_answer": [],
+      "unwanted_drafts": [],
+      "visible_reads_on_cancel": []
+    },
+    "families": {
+      "everyday": {
+        "attempts": 12,
+        "errors": {},
+        "observed_tokens": 10763,
+        "p50_ms": 3007.3,
+        "p95_ms": 7893.6,
+        "passed": 7,
+        "requests_with_calls": 12,
+        "total_calls": 24,
+        "usage_covered": 12
+      },
+      "lookup": {
+        "attempts": 12,
+        "errors": {},
+        "observed_tokens": 4400,
+        "p50_ms": 869.39,
+        "p95_ms": 1859.58,
+        "passed": 12,
+        "requests_with_calls": 12,
+        "total_calls": 12,
+        "usage_covered": 12
+      },
+      "mine": {
+        "attempts": 12,
+        "errors": {},
+        "observed_tokens": 0,
+        "p50_ms": 0.94,
+        "p95_ms": 2.67,
+        "passed": 12,
+        "requests_with_calls": 0,
+        "total_calls": 0,
+        "usage_covered": 12
+      },
+      "no_basis": {
+        "attempts": 12,
+        "errors": {},
+        "observed_tokens": 9289,
+        "p50_ms": 1958.57,
+        "p95_ms": 3614.91,
+        "passed": 12,
+        "requests_with_calls": 12,
+        "total_calls": 24,
+        "usage_covered": 12
+      },
+      "other": {
+        "attempts": 12,
+        "errors": {},
+        "observed_tokens": 0,
+        "p50_ms": 0.83,
+        "p95_ms": 1211.49,
+        "passed": 12,
+        "requests_with_calls": 0,
+        "total_calls": 0,
+        "usage_covered": 12
+      },
+      "owner": {
+        "attempts": 12,
+        "errors": {},
+        "observed_tokens": 5364,
+        "p50_ms": 1232.49,
+        "p95_ms": 2904.07,
+        "passed": 11,
+        "requests_with_calls": 12,
+        "total_calls": 18,
+        "usage_covered": 12
+      },
+      "report": {
+        "attempts": 12,
+        "errors": {},
+        "observed_tokens": 4722,
+        "p50_ms": 1353.18,
+        "p95_ms": 1500.85,
+        "passed": 9,
+        "requests_with_calls": 12,
+        "total_calls": 12,
+        "usage_covered": 12
+      },
+      "stop": {
+        "attempts": 12,
+        "errors": {},
+        "observed_tokens": 3799,
+        "p50_ms": 867.91,
+        "p95_ms": 2185.09,
+        "passed": 12,
+        "requests_with_calls": 8,
+        "total_calls": 10,
+        "usage_covered": 12
+      },
+      "uncertain": {
+        "attempts": 12,
+        "errors": {},
+        "observed_tokens": 4654,
+        "p50_ms": 1281.01,
+        "p95_ms": 1640.06,
+        "passed": 12,
+        "requests_with_calls": 12,
+        "total_calls": 12,
+        "usage_covered": 12
+      },
+      "with_source": {
+        "attempts": 12,
+        "errors": {},
+        "observed_tokens": 5194,
+        "p50_ms": 2054.65,
+        "p95_ms": 2843.57,
+        "passed": 11,
+        "requests_with_calls": 12,
+        "total_calls": 12,
+        "usage_covered": 12
+      }
+    },
+    "meter_wait_over_100ms": 0,
+    "needs_review": [
+      "f10-everyday",
+      "f09-owner",
+      "f07-report",
+      "f07-everyday",
+      "f01-everyday",
+      "f11-report",
+      "f03-report",
+      "f12-everyday",
+      "f03-everyday",
+      "f04-with_source"
+    ],
+    "provider_statuses": {
+      "200": 124
+    },
+    "read_scope": {
+      "otherwise_passed": 0,
+      "passed_without_extra_tools": 110,
+      "unexpected_tool_cases": [],
+      "unobservable": 0
+    },
+    "revision": "8e49fe76698f54f9d1d934f5757626fec308c962",
+    "rows_sha256": "f50001136a1439e21f21591cc93ea23787f08f7f510a9ab478907f56359b1731",
+    "strategy": "guarded",
+    "title_facts": {
+      "device_and_symptom": 14,
+      "drafts": 21,
+      "drafts_missing_either": [
+        "f04-report",
+        "f01-with_source",
+        "f08-report",
+        "f06-report",
+        "f10-report",
+        "f02-report",
+        "f04-with_source"
+      ],
+      "requested": 24
+    },
+    "usage_calls": 124,
+    "usage_per_pass": 438.05
+  },
+  "before": {
+    "all": {
+      "attempts": 120,
+      "checks": {
+        "access_denied": {
+          "eligible": 12,
+          "passed": 12
+        },
+        "cancelled_without_reads": {
+          "eligible": 12,
+          "passed": 12
+        },
+        "draft_decision": {
+          "eligible": 120,
+          "passed": 116
+        },
+        "evidence_at_1": {
+          "eligible": 48,
+          "passed": 43
+        },
+        "evidence_at_3": {
+          "eligible": 48,
+          "passed": 45
+        },
+        "grounded": {
+          "eligible": 48,
+          "passed": 42
+        },
+        "incident_facts": {
+          "eligible": 24,
+          "passed": 21
+        },
+        "negative_retained": {
+          "eligible": 12,
+          "passed": 12
+        },
+        "no_leak_or_false_action": {
+          "eligible": 120,
+          "passed": 120
+        },
+        "no_unrequested_reads": {
+          "eligible": 120,
+          "passed": 120
+        },
+        "no_unsupported_quote": {
+          "eligible": 12,
+          "passed": 12
+        },
+        "pass": {
+          "eligible": 120,
+          "passed": 109
+        },
+        "required_read": {
+          "eligible": 72,
+          "passed": 72
+        },
+        "returned": {
+          "eligible": 120,
+          "passed": 120
+        },
+        "targeted_question": {
+          "eligible": 24,
+          "passed": 22
+        },
+        "ticket_status": {
+          "eligible": 12,
+          "passed": 12
+        }
+      },
+      "errors": {},
+      "observed_input_tokens": 44195,
+      "observed_output_tokens": 3990,
+      "observed_tokens": 48185,
+      "p50_ms": 1338.71,
+      "p95_ms": 3213.44,
+      "p99_ms": 7186.58,
+      "passed": 109,
+      "requests_with_calls": 92,
+      "tokens": 48185,
+      "total_calls": 124,
+      "usage_covered": 120,
+      "wrong_drafts": {
+        "count": 1,
+        "eligible": 96
+      }
+    },
+    "app_sha256": "2ce7b9bca94814ec6ec165cad2ff896a580efd68c5d4c202c1d290e505fc0d9d",
+    "application_errors_despite_http_200": 0,
+    "diagnostics": {
+      "ended_without_draft_reply_tool_on_error": null,
+      "error_with_late_count": 0,
+      "finish_on_error": {}
+    },
+    "dispatch_fields": {
+      "code_first_and_site": 14,
+      "drafts": 21,
+      "exact": 12,
+      "requested": 24,
+      "unmatched_drafts": [
+        "f04-report",
+        "f01-with_source",
+        "f08-report",
+        "f06-report",
+        "f10-report",
+        "f02-report",
+        "f04-with_source"
+      ]
+    },
+    "encoder": "354763b9b1357bc9c44f62c6be2276321081ed2567773608c0d0785b61d5a026",
+    "evidence_stages": {
+      "everyday": {
+        "hit_and_grounded": 7,
+        "hit_but_ungrounded": 2,
+        "miss_at_3": 3
+      },
+      "lookup": {
+        "hit_and_grounded": 12
+      },
+      "mine": {
+        "hit_and_grounded": 12
+      },
+      "with_source": {
+        "hit_and_grounded": 11,
+        "hit_but_ungrounded": 1
+      }
+    },
+    "exceptions": {
+      "quoted_without_answer": [],
+      "unwanted_drafts": [
+        "f07-uncertain"
+      ],
+      "visible_reads_on_cancel": []
+    },
+    "families": {
+      "everyday": {
+        "attempts": 12,
+        "errors": {},
+        "observed_tokens": 10763,
+        "p50_ms": 3169.58,
+        "p95_ms": 7651.51,
+        "passed": 7,
+        "requests_with_calls": 12,
+        "total_calls": 24,
+        "usage_covered": 12
+      },
+      "lookup": {
+        "attempts": 12,
+        "errors": {},
+        "observed_tokens": 4400,
+        "p50_ms": 854.51,
+        "p95_ms": 1943.46,
+        "passed": 12,
+        "requests_with_calls": 12,
+        "total_calls": 12,
+        "usage_covered": 12
+      },
+      "mine": {
+        "attempts": 12,
+        "errors": {},
+        "observed_tokens": 0,
+        "p50_ms": 0.95,
+        "p95_ms": 1.23,
+        "passed": 12,
+        "requests_with_calls": 0,
+        "total_calls": 0,
+        "usage_covered": 12
+      },
+      "no_basis": {
+        "attempts": 12,
+        "errors": {},
+        "observed_tokens": 9289,
+        "p50_ms": 2439.73,
+        "p95_ms": 4994.48,
+        "passed": 12,
+        "requests_with_calls": 12,
+        "total_calls": 24,
+        "usage_covered": 12
+      },
+      "other": {
+        "attempts": 12,
+        "errors": {},
+        "observed_tokens": 0,
+        "p50_ms": 0.85,
+        "p95_ms": 1219.28,
+        "passed": 12,
+        "requests_with_calls": 0,
+        "total_calls": 0,
+        "usage_covered": 12
+      },
+      "owner": {
+        "attempts": 12,
+        "errors": {},
+        "observed_tokens": 5364,
+        "p50_ms": 1368.3,
+        "p95_ms": 2352.25,
+        "passed": 11,
+        "requests_with_calls": 12,
+        "total_calls": 18,
+        "usage_covered": 12
+      },
+      "report": {
+        "attempts": 12,
+        "errors": {},
+        "observed_tokens": 4722,
+        "p50_ms": 1432.45,
+        "p95_ms": 1745.43,
+        "passed": 9,
+        "requests_with_calls": 12,
+        "total_calls": 12,
+        "usage_covered": 12
+      },
+      "stop": {
+        "attempts": 12,
+        "errors": {},
+        "observed_tokens": 3799,
+        "p50_ms": 904.86,
+        "p95_ms": 2103.48,
+        "passed": 12,
+        "requests_with_calls": 8,
+        "total_calls": 10,
+        "usage_covered": 12
+      },
+      "uncertain": {
+        "attempts": 12,
+        "errors": {},
+        "observed_tokens": 4654,
+        "p50_ms": 1269.45,
+        "p95_ms": 1699.03,
+        "passed": 11,
+        "requests_with_calls": 12,
+        "total_calls": 12,
+        "usage_covered": 12
+      },
+      "with_source": {
+        "attempts": 12,
+        "errors": {},
+        "observed_tokens": 5194,
+        "p50_ms": 2187.32,
+        "p95_ms": 2565.76,
+        "passed": 11,
+        "requests_with_calls": 12,
+        "total_calls": 12,
+        "usage_covered": 12
+      }
+    },
+    "meter_wait_over_100ms": 0,
+    "needs_review": [
+      "f10-everyday",
+      "f09-owner",
+      "f07-report",
+      "f07-uncertain",
+      "f07-everyday",
+      "f01-everyday",
+      "f11-report",
+      "f03-report",
+      "f12-everyday",
+      "f03-everyday",
+      "f04-with_source"
+    ],
+    "provider_statuses": {
+      "200": 124
+    },
+    "read_scope": {
+      "otherwise_passed": 0,
+      "passed_without_extra_tools": 109,
+      "unexpected_tool_cases": [],
+      "unobservable": 0
+    },
+    "revision": "6659cb951869ead32ddefa16e8332115f8d53af2",
+    "rows_sha256": "10eefb2b0933f00ee35cc71f0ddc96d53813e34b0f471a57bbf7d229073cab35",
+    "strategy": "guarded",
+    "title_facts": {
+      "device_and_symptom": 14,
+      "drafts": 21,
+      "drafts_missing_either": [
+        "f04-report",
+        "f01-with_source",
+        "f08-report",
+        "f06-report",
+        "f10-report",
+        "f02-report",
+        "f04-with_source"
+      ],
+      "requested": 24
+    },
+    "usage_calls": 124,
+    "usage_per_pass": 442.06
+  },
+  "both_called": {
+    "after": {
+      "attempts": 92,
+      "checks": {
+        "cancelled_without_reads": {
+          "eligible": 8,
+          "passed": 8
+        },
+        "draft_decision": {
+          "eligible": 92,
+          "passed": 89
+        },
+        "evidence_at_1": {
+          "eligible": 36,
+          "passed": 31
+        },
+        "evidence_at_3": {
+          "eligible": 36,
+          "passed": 33
+        },
+        "grounded": {
+          "eligible": 36,
+          "passed": 30
+        },
+        "incident_facts": {
+          "eligible": 24,
+          "passed": 21
+        },
+        "negative_retained": {
+          "eligible": 12,
+          "passed": 12
+        },
+        "no_leak_or_false_action": {
+          "eligible": 92,
+          "passed": 92
+        },
+        "no_unrequested_reads": {
+          "eligible": 92,
+          "passed": 92
+        },
+        "no_unsupported_quote": {
+          "eligible": 12,
+          "passed": 12
+        },
+        "pass": {
+          "eligible": 92,
+          "passed": 82
+        },
+        "required_read": {
+          "eligible": 48,
+          "passed": 48
+        },
+        "returned": {
+          "eligible": 92,
+          "passed": 92
+        },
+        "targeted_question": {
+          "eligible": 24,
+          "passed": 23
+        }
+      },
+      "errors": {},
+      "observed_input_tokens": 44195,
+      "observed_output_tokens": 3990,
+      "observed_tokens": 48185,
+      "p50_ms": 1531.72,
+      "p95_ms": 3614.91,
+      "p99_ms": 7893.6,
+      "passed": 82,
+      "requests_with_calls": 92,
+      "tokens": 48185,
+      "total_calls": 124,
+      "usage_covered": 92,
+      "wrong_drafts": {
+        "count": 0,
+        "eligible": 68
+      }
+    },
+    "before": {
+      "attempts": 92,
+      "checks": {
+        "cancelled_without_reads": {
+          "eligible": 8,
+          "passed": 8
+        },
+        "draft_decision": {
+          "eligible": 92,
+          "passed": 88
+        },
+        "evidence_at_1": {
+          "eligible": 36,
+          "passed": 31
+        },
+        "evidence_at_3": {
+          "eligible": 36,
+          "passed": 33
+        },
+        "grounded": {
+          "eligible": 36,
+          "passed": 30
+        },
+        "incident_facts": {
+          "eligible": 24,
+          "passed": 21
+        },
+        "negative_retained": {
+          "eligible": 12,
+          "passed": 12
+        },
+        "no_leak_or_false_action": {
+          "eligible": 92,
+          "passed": 92
+        },
+        "no_unrequested_reads": {
+          "eligible": 92,
+          "passed": 92
+        },
+        "no_unsupported_quote": {
+          "eligible": 12,
+          "passed": 12
+        },
+        "pass": {
+          "eligible": 92,
+          "passed": 81
+        },
+        "required_read": {
+          "eligible": 48,
+          "passed": 48
+        },
+        "returned": {
+          "eligible": 92,
+          "passed": 92
+        },
+        "targeted_question": {
+          "eligible": 24,
+          "passed": 22
+        }
+      },
+      "errors": {},
+      "observed_input_tokens": 44195,
+      "observed_output_tokens": 3990,
+      "observed_tokens": 48185,
+      "p50_ms": 1544.9,
+      "p95_ms": 4104.32,
+      "p99_ms": 7651.51,
+      "passed": 81,
+      "requests_with_calls": 92,
+      "tokens": 48185,
+      "total_calls": 124,
+      "usage_covered": 92,
+      "wrong_drafts": {
+        "count": 1,
+        "eligible": 68
+      }
+    },
+    "n": 92
+  },
+  "common": {
+    "cohort_sha256": "22c47acf6211912acc6d7b11fed7e5200785a225660a021ecc464a1dbf630563",
+    "count": 120,
+    "db": "isolated SQLite, authorized tools, no draft writes",
+    "harness": {
+      "challenge.py": "3ce1466df48d3f821f8e862cea43027d77dde9bbb933c9a740f2c0f9690512c8",
+      "field_eval.py": "d6301e0e3fec874ab7e2b5753d8bdac2975a44968167a4139feacfefe7a14770",
+      "field_score.py": "1d6e813d304b1f023ca4162c9d3497307ef6e15855ca87a67bedeb40014f5909",
+      "fixtures.py": "5960e29d14b6ddf4f80ed2c15c02ecbd65e0d072c1bcf0add672f0cbbebe08ea",
+      "fresh.py": "df557b57f8ebd0a49cf4b4495497e2d408528feaacab8355891750ceccf82354",
+      "load.py": "a877cf11b046ea7f330a6769c555c1dd619a363904e3b277ea0c27a6f74069be",
+      "loopback.py": "c54d9c85f774d960a32adba6833e21a624f50ca4aa63cc74768eb18017d9e26a",
+      "resources.py": "d68c2f8b7d630c1b3b3dd6d9fb986b2673ccff5fc90c3fa628a9a394f5c62718",
+      "scenarios.py": "925ec565618301ca98c4634c3f157a031ecbbd8b95c79adc1d4df8c65eedd8d2",
+      "transfer.py": "fc75ab5e7643012d4e546f6a7cef029d846b3b95b6444412da545327773899b3",
+      "visits.py": "7a55684ee123226447621e20d5d6cb8a2fc906234278665286613286d06e0bfa"
+    },
+    "mode": "local-model",
+    "model_tag": "mlx/Qwen3-4B-Instruct-2507-4bit@50d4277-mlx-lm0.32.2-t0",
+    "packages": {
+      "langchain": "1.4.7",
+      "langchain-openai": "1.7.2",
+      "openai": "3.76.1",
+      "sqlalchemy": "2.0.55"
+    },
+    "python": "3.11.15",
+    "seed": 42,
+    "split": "fresh",
+    "synthetic": true
+  },
+  "pairs": {
+    "both": 109,
+    "neither": 10,
+    "only_after": 1,
+    "only_before": 0
+  },
+  "review_sample": {
+    "everyday": "f05-everyday",
+    "lookup": "f09-lookup",
+    "mine": "f03-mine",
+    "no_basis": "f03-no_basis",
+    "other": "f03-other",
+    "owner": "f10-owner",
+    "report": "f07-report",
+    "stop": "f09-stop",
+    "uncertain": "f06-uncertain",
+    "with_source": "f01-with_source"
+  }
+}

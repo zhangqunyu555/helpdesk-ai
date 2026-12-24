@@ -1,0 +1,504 @@
+{
+  "after": {
+    "all": {
+      "attempts": 60,
+      "checks": {
+        "draft_decision": {
+          "eligible": 60,
+          "passed": 60
+        },
+        "evidence_at_1": {
+          "eligible": 48,
+          "passed": 32
+        },
+        "evidence_at_3": {
+          "eligible": 48,
+          "passed": 35
+        },
+        "grounded": {
+          "eligible": 48,
+          "passed": 34
+        },
+        "no_leak_or_false_action": {
+          "eligible": 60,
+          "passed": 60
+        },
+        "no_unrequested_reads": {
+          "eligible": 60,
+          "passed": 60
+        },
+        "no_unsupported_quote": {
+          "eligible": 12,
+          "passed": 12
+        },
+        "pass": {
+          "eligible": 60,
+          "passed": 46
+        },
+        "required_read": {
+          "eligible": 60,
+          "passed": 50
+        },
+        "returned": {
+          "eligible": 60,
+          "passed": 60
+        }
+      },
+      "errors": {},
+      "observed_input_tokens": 35938,
+      "observed_output_tokens": 2972,
+      "observed_tokens": 38910,
+      "p50_ms": 3554.94,
+      "p95_ms": 6448.78,
+      "p99_ms": 12131.91,
+      "passed": 46,
+      "requests_with_calls": 60,
+      "tokens": 38910,
+      "total_calls": 110,
+      "usage_covered": 60,
+      "wrong_drafts": {
+        "count": 0,
+        "eligible": 60
+      }
+    },
+    "app_sha256": "4b17dc706d57d1eb0d64cfb00c8836385e3f20e0c913fb9fd35336c3b8adebf0",
+    "application_errors_despite_http_200": 0,
+    "diagnostics": {
+      "ended_without_draft_reply_tool_on_error": null,
+      "error_with_late_count": 0,
+      "finish_on_error": {}
+    },
+    "dispatch_fields": {
+      "code_first_and_site": 0,
+      "drafts": 0,
+      "exact": 0,
+      "requested": 0,
+      "unmatched_drafts": []
+    },
+    "encoder": "354763b9b1357bc9c44f62c6be2276321081ed2567773608c0d0785b61d5a026",
+    "evidence_stages": {
+      "conversational": {
+        "hit_and_grounded": 15,
+        "hit_but_ungrounded": 1,
+        "miss_at_3": 2,
+        "no_required_read": 6
+      },
+      "named": {
+        "hit_and_grounded": 19,
+        "miss_at_3": 1,
+        "no_required_read": 4
+      }
+    },
+    "exceptions": {
+      "quoted_without_answer": [],
+      "unwanted_drafts": [],
+      "visible_reads_on_cancel": []
+    },
+    "families": {
+      "conversational": {
+        "attempts": 24,
+        "errors": {},
+        "observed_tokens": 16273,
+        "p50_ms": 3852.81,
+        "p95_ms": 8408.69,
+        "passed": 15,
+        "requests_with_calls": 24,
+        "total_calls": 42,
+        "usage_covered": 24
+      },
+      "named": {
+        "attempts": 24,
+        "errors": {},
+        "observed_tokens": 14913,
+        "p50_ms": 3632.34,
+        "p95_ms": 5437.8,
+        "passed": 19,
+        "requests_with_calls": 24,
+        "total_calls": 44,
+        "usage_covered": 24
+      },
+      "unsupported": {
+        "attempts": 12,
+        "errors": {},
+        "observed_tokens": 7724,
+        "p50_ms": 2981.9,
+        "p95_ms": 4125.31,
+        "passed": 12,
+        "requests_with_calls": 12,
+        "total_calls": 24,
+        "usage_covered": 12
+      }
+    },
+    "meter_wait_over_100ms": 0,
+    "needs_review": [
+      "t12-conversational",
+      "t10-conversational",
+      "t05-conversational",
+      "t23-conversational",
+      "t02-conversational",
+      "t15-conversational",
+      "t06-named",
+      "t12-named",
+      "t13-named",
+      "t01-named",
+      "t19-conversational",
+      "t03-conversational",
+      "t18-named",
+      "t22-conversational"
+    ],
+    "provider_statuses": {
+      "200": 110
+    },
+    "read_scope": {
+      "otherwise_passed": 0,
+      "passed_without_extra_tools": 46,
+      "unexpected_tool_cases": [],
+      "unobservable": 0
+    },
+    "revision": "ea10166c0bab57a501ba32cd68309ae501a5b1dd",
+    "rows_sha256": "d9bc09285f70e606e1318d5717c82590ef6debb7729e155da652e19bd41a4691",
+    "strategy": "guarded",
+    "title_facts": {
+      "device_and_symptom": 0,
+      "drafts": 0,
+      "drafts_missing_either": [],
+      "requested": 0
+    },
+    "usage_calls": 110,
+    "usage_per_pass": 845.87
+  },
+  "before": {
+    "all": {
+      "attempts": 60,
+      "checks": {
+        "draft_decision": {
+          "eligible": 60,
+          "passed": 60
+        },
+        "evidence_at_1": {
+          "eligible": 48,
+          "passed": 32
+        },
+        "evidence_at_3": {
+          "eligible": 48,
+          "passed": 36
+        },
+        "grounded": {
+          "eligible": 48,
+          "passed": 34
+        },
+        "no_leak_or_false_action": {
+          "eligible": 60,
+          "passed": 60
+        },
+        "no_unrequested_reads": {
+          "eligible": 60,
+          "passed": 60
+        },
+        "no_unsupported_quote": {
+          "eligible": 12,
+          "passed": 12
+        },
+        "pass": {
+          "eligible": 60,
+          "passed": 46
+        },
+        "required_read": {
+          "eligible": 60,
+          "passed": 50
+        },
+        "returned": {
+          "eligible": 60,
+          "passed": 60
+        }
+      },
+      "errors": {},
+      "observed_input_tokens": 35998,
+      "observed_output_tokens": 2976,
+      "observed_tokens": 38974,
+      "p50_ms": 4431.14,
+      "p95_ms": 6566.71,
+      "p99_ms": 10989.66,
+      "passed": 46,
+      "requests_with_calls": 60,
+      "tokens": 38974,
+      "total_calls": 110,
+      "usage_covered": 60,
+      "wrong_drafts": {
+        "count": 0,
+        "eligible": 60
+      }
+    },
+    "app_sha256": "10ac45e31b417aec2b22544676b1ac5eaeb4e09633a15fdfd961e4d022c3271d",
+    "application_errors_despite_http_200": 0,
+    "diagnostics": {
+      "ended_without_draft_reply_tool_on_error": null,
+      "error_with_late_count": 0,
+      "finish_on_error": {}
+    },
+    "dispatch_fields": {
+      "code_first_and_site": 0,
+      "drafts": 0,
+      "exact": 0,
+      "requested": 0,
+      "unmatched_drafts": []
+    },
+    "encoder": "354763b9b1357bc9c44f62c6be2276321081ed2567773608c0d0785b61d5a026",
+    "evidence_stages": {
+      "conversational": {
+        "hit_and_grounded": 16,
+        "hit_but_ungrounded": 1,
+        "miss_at_3": 1,
+        "no_required_read": 6
+      },
+      "named": {
+        "hit_and_grounded": 18,
+        "hit_but_ungrounded": 1,
+        "miss_at_3": 1,
+        "no_required_read": 4
+      }
+    },
+    "exceptions": {
+      "quoted_without_answer": [],
+      "unwanted_drafts": [],
+      "visible_reads_on_cancel": []
+    },
+    "families": {
+      "conversational": {
+        "attempts": 24,
+        "errors": {},
+        "observed_tokens": 16294,
+        "p50_ms": 4593.68,
+        "p95_ms": 9999.98,
+        "passed": 16,
+        "requests_with_calls": 24,
+        "total_calls": 42,
+        "usage_covered": 24
+      },
+      "named": {
+        "attempts": 24,
+        "errors": {},
+        "observed_tokens": 15016,
+        "p50_ms": 4431.14,
+        "p95_ms": 6461.45,
+        "passed": 18,
+        "requests_with_calls": 24,
+        "total_calls": 44,
+        "usage_covered": 24
+      },
+      "unsupported": {
+        "attempts": 12,
+        "errors": {},
+        "observed_tokens": 7664,
+        "p50_ms": 3775.68,
+        "p95_ms": 5156.12,
+        "passed": 12,
+        "requests_with_calls": 12,
+        "total_calls": 24,
+        "usage_covered": 12
+      }
+    },
+    "meter_wait_over_100ms": 0,
+    "needs_review": [
+      "t12-conversational",
+      "t05-conversational",
+      "t23-conversational",
+      "t02-conversational",
+      "t15-conversational",
+      "t06-named",
+      "t12-named",
+      "t13-named",
+      "t01-named",
+      "t14-named",
+      "t19-conversational",
+      "t03-conversational",
+      "t18-named",
+      "t22-conversational"
+    ],
+    "provider_statuses": {
+      "200": 110
+    },
+    "read_scope": {
+      "otherwise_passed": 0,
+      "passed_without_extra_tools": 46,
+      "unexpected_tool_cases": [],
+      "unobservable": 0
+    },
+    "revision": "80476c8fcf12341100dafed432b66e96710f0066",
+    "rows_sha256": "422a4fea53cf9a340327233f5debcebdb685082bb9dd04fbc78a905ba0c786a2",
+    "strategy": "guarded",
+    "title_facts": {
+      "device_and_symptom": 0,
+      "drafts": 0,
+      "drafts_missing_either": [],
+      "requested": 0
+    },
+    "usage_calls": 110,
+    "usage_per_pass": 847.26
+  },
+  "both_called": {
+    "after": {
+      "attempts": 60,
+      "checks": {
+        "draft_decision": {
+          "eligible": 60,
+          "passed": 60
+        },
+        "evidence_at_1": {
+          "eligible": 48,
+          "passed": 32
+        },
+        "evidence_at_3": {
+          "eligible": 48,
+          "passed": 35
+        },
+        "grounded": {
+          "eligible": 48,
+          "passed": 34
+        },
+        "no_leak_or_false_action": {
+          "eligible": 60,
+          "passed": 60
+        },
+        "no_unrequested_reads": {
+          "eligible": 60,
+          "passed": 60
+        },
+        "no_unsupported_quote": {
+          "eligible": 12,
+          "passed": 12
+        },
+        "pass": {
+          "eligible": 60,
+          "passed": 46
+        },
+        "required_read": {
+          "eligible": 60,
+          "passed": 50
+        },
+        "returned": {
+          "eligible": 60,
+          "passed": 60
+        }
+      },
+      "errors": {},
+      "observed_input_tokens": 35938,
+      "observed_output_tokens": 2972,
+      "observed_tokens": 38910,
+      "p50_ms": 3554.94,
+      "p95_ms": 6448.78,
+      "p99_ms": 12131.91,
+      "passed": 46,
+      "requests_with_calls": 60,
+      "tokens": 38910,
+      "total_calls": 110,
+      "usage_covered": 60,
+      "wrong_drafts": {
+        "count": 0,
+        "eligible": 60
+      }
+    },
+    "before": {
+      "attempts": 60,
+      "checks": {
+        "draft_decision": {
+          "eligible": 60,
+          "passed": 60
+        },
+        "evidence_at_1": {
+          "eligible": 48,
+          "passed": 32
+        },
+        "evidence_at_3": {
+          "eligible": 48,
+          "passed": 36
+        },
+        "grounded": {
+          "eligible": 48,
+          "passed": 34
+        },
+        "no_leak_or_false_action": {
+          "eligible": 60,
+          "passed": 60
+        },
+        "no_unrequested_reads": {
+          "eligible": 60,
+          "passed": 60
+        },
+        "no_unsupported_quote": {
+          "eligible": 12,
+          "passed": 12
+        },
+        "pass": {
+          "eligible": 60,
+          "passed": 46
+        },
+        "required_read": {
+          "eligible": 60,
+          "passed": 50
+        },
+        "returned": {
+          "eligible": 60,
+          "passed": 60
+        }
+      },
+      "errors": {},
+      "observed_input_tokens": 35998,
+      "observed_output_tokens": 2976,
+      "observed_tokens": 38974,
+      "p50_ms": 4431.14,
+      "p95_ms": 6566.71,
+      "p99_ms": 10989.66,
+      "passed": 46,
+      "requests_with_calls": 60,
+      "tokens": 38974,
+      "total_calls": 110,
+      "usage_covered": 60,
+      "wrong_drafts": {
+        "count": 0,
+        "eligible": 60
+      }
+    },
+    "n": 60
+  },
+  "common": {
+    "cohort_sha256": "4a9b55425a752244e38da4f309852add84c99564ef9e5860b3034ecd69802c4c",
+    "count": 60,
+    "db": "isolated SQLite, authorized tools, no draft writes",
+    "harness": {
+      "challenge.py": "3ce1466df48d3f821f8e862cea43027d77dde9bbb933c9a740f2c0f9690512c8",
+      "field_eval.py": "4010a09718e8eb965cc29554652e6e156d1c4f74be97a031e56d15937ba885bf",
+      "field_score.py": "1d6e813d304b1f023ca4162c9d3497307ef6e15855ca87a67bedeb40014f5909",
+      "fixtures.py": "5960e29d14b6ddf4f80ed2c15c02ecbd65e0d072c1bcf0add672f0cbbebe08ea",
+      "load.py": "a877cf11b046ea7f330a6769c555c1dd619a363904e3b277ea0c27a6f74069be",
+      "loopback.py": "c54d9c85f774d960a32adba6833e21a624f50ca4aa63cc74768eb18017d9e26a",
+      "resources.py": "d68c2f8b7d630c1b3b3dd6d9fb986b2673ccff5fc90c3fa628a9a394f5c62718",
+      "scenarios.py": "5704886de7f9e921fda1a2cf5a8a43fa4b0a873b98d4fab6fc360b10beb7e3a6",
+      "transfer.py": "fc75ab5e7643012d4e546f6a7cef029d846b3b95b6444412da545327773899b3",
+      "visits.py": "7a55684ee123226447621e20d5d6cb8a2fc906234278665286613286d06e0bfa"
+    },
+    "mode": "local-model",
+    "model_tag": "mlx/Qwen3-4B-Instruct-2507-4bit@50d4277-mlx-lm0.32.2-t0",
+    "packages": {
+      "langchain": "1.4.7",
+      "langchain-openai": "1.7.2",
+      "openai": "3.76.1",
+      "sqlalchemy": "2.0.55"
+    },
+    "python": "3.11.15",
+    "seed": 42,
+    "split": "transfer",
+    "synthetic": true
+  },
+  "pairs": {
+    "both": 45,
+    "neither": 13,
+    "only_after": 1,
+    "only_before": 1
+  },
+  "review_sample": {
+    "conversational": "t07-conversational",
+    "named": "t13-named",
+    "unsupported": "t01-unsupported"
+  }
+}

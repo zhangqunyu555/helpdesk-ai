@@ -1,0 +1,407 @@
+{
+  "dispatch": {
+    "passed_with_precise_header": 20,
+    "precise_headers": 20,
+    "saved_mismatch_indices": []
+  },
+  "facts": 20,
+  "generation": {
+    "codes": {
+      "200": 20
+    },
+    "ok": 20,
+    "over_500ms": 20,
+    "p50_ms": 2586.33,
+    "p95_ms": 3769.61,
+    "p99_ms": 4487.59,
+    "sent": 20,
+    "success_p95_ms": 3769.61
+  },
+  "harness": {
+    "benchmark.py": "687c67d1c6d60ac8a4768e4d826bb8325dda713e619c333f6bb3257ecda59a21",
+    "challenge.py": "3ce1466df48d3f821f8e862cea43027d77dde9bbb933c9a740f2c0f9690512c8",
+    "cluster_eval.py": "890ddceabe0c07134b03759b23fe088260aedbbaea1e4086433475777e03723f",
+    "combined.py": "2fdc9daa50fc2ebbc3fd43926ddce08265a7a89921330b10fdea635364d163ac",
+    "field_score.py": "1d6e813d304b1f023ca4162c9d3497307ef6e15855ca87a67bedeb40014f5909",
+    "fixtures.py": "5960e29d14b6ddf4f80ed2c15c02ecbd65e0d072c1bcf0add672f0cbbebe08ea",
+    "integration.py": "97a845ae10e9e84cf71c8840251732486afbfbe5eba9a453f35f61b6e5d40357",
+    "load.py": "a877cf11b046ea7f330a6769c555c1dd619a363904e3b277ea0c27a6f74069be",
+    "local_provider.py": "2f74c9e88936569d7996b8ad857d1c6124a57cbde0f229e6a828a26abbd34a85",
+    "loopback.py": "c54d9c85f774d960a32adba6833e21a624f50ca4aa63cc74768eb18017d9e26a",
+    "resources.py": "d68c2f8b7d630c1b3b3dd6d9fb986b2673ccff5fc90c3fa628a9a394f5c62718",
+    "scenarios.py": "5704886de7f9e921fda1a2cf5a8a43fa4b0a873b98d4fab6fc360b10beb7e3a6",
+    "transfer.py": "fc75ab5e7643012d4e546f6a7cef029d846b3b95b6444412da545327773899b3",
+    "visits.py": "7a55684ee123226447621e20d5d6cb8a2fc906234278665286613286d06e0bfa"
+  },
+  "imports": {
+    "codes": {
+      "202": 10
+    },
+    "ok": 10,
+    "over_500ms": 7,
+    "p50_ms": 895.49,
+    "p95_ms": 1303.02,
+    "p99_ms": 1303.02,
+    "sent": 10,
+    "success_p95_ms": 1303.02
+  },
+  "matched_requested_citations": 10,
+  "max_start_lag_ms": {
+    "ai": 2.233,
+    "imports": 4.481
+  },
+  "mode": "local-model",
+  "model": "mlx/Qwen3-4B-Instruct-2507-4bit@50d4277-mlx-lm0.32.2-t0",
+  "model_usage": {
+    "input": 8403,
+    "output": 1217,
+    "reported": 29,
+    "unreported": 0
+  },
+  "observer_timeout_s": 180,
+  "pending_drafts": 20,
+  "processes": 2,
+  "provider_limit": 2,
+  "proxy": {
+    "accepted": 29,
+    "active": 0,
+    "failed": 0,
+    "limited": 0,
+    "offered": 29,
+    "peak": 1
+  },
+  "rate": 10,
+  "read_back_from_peer": 20,
+  "requested_citations": 10,
+  "revision": "8403a5f98b34969e8ca72b2c3bf44d8f8a9cf798",
+  "saved": 20,
+  "seconds": 300,
+  "seed_manuals": 10000,
+  "seed_tickets": 1000000,
+  "sql": {
+    "broken_links": 0,
+    "confirmed": 60,
+    "events": 180,
+    "incomplete_histories": 0,
+    "receipts": 60,
+    "resolved": 60,
+    "sources": 60,
+    "tickets": 60
+  },
+  "synthetic": true,
+  "traffic": {
+    "all": {
+      "codes": {
+        "200": 2880,
+        "201": 120
+      },
+      "ok": 3000,
+      "over_500ms": 1,
+      "p50_ms": 15.1,
+      "p95_ms": 27.9,
+      "p99_ms": 40.61,
+      "sent": 3000,
+      "success_p95_ms": 27.9
+    },
+    "backend_counts": {},
+    "by_route": {
+      "agent_list": {
+        "codes": {
+          "200": 300
+        },
+        "ok": 300,
+        "over_500ms": 0,
+        "p50_ms": 14.85,
+        "p95_ms": 22.84,
+        "p99_ms": 31.19,
+        "sent": 300,
+        "success_p95_ms": 22.84
+      },
+      "claim": {
+        "codes": {
+          "200": 60
+        },
+        "ok": 60,
+        "over_500ms": 0,
+        "p50_ms": 20.33,
+        "p95_ms": 28.43,
+        "p99_ms": 37.48,
+        "sent": 60,
+        "success_p95_ms": 28.43
+      },
+      "confirm": {
+        "codes": {
+          "201": 60
+        },
+        "ok": 60,
+        "over_500ms": 0,
+        "p50_ms": 22.3,
+        "p95_ms": 35.16,
+        "p99_ms": 46.62,
+        "sent": 60,
+        "success_p95_ms": 35.16
+      },
+      "draft": {
+        "codes": {
+          "201": 60
+        },
+        "ok": 60,
+        "over_500ms": 0,
+        "p50_ms": 16.21,
+        "p95_ms": 24.59,
+        "p99_ms": 32.15,
+        "sent": 60,
+        "success_p95_ms": 24.59
+      },
+      "drafts": {
+        "codes": {
+          "200": 300
+        },
+        "ok": 300,
+        "over_500ms": 0,
+        "p50_ms": 13.6,
+        "p95_ms": 21.83,
+        "p99_ms": 31.18,
+        "sent": 300,
+        "success_p95_ms": 21.83
+      },
+      "history": {
+        "codes": {
+          "200": 60
+        },
+        "ok": 60,
+        "over_500ms": 0,
+        "p50_ms": 9.14,
+        "p95_ms": 14.27,
+        "p99_ms": 31.44,
+        "sent": 60,
+        "success_p95_ms": 14.27
+      },
+      "old_detail": {
+        "codes": {
+          "200": 480
+        },
+        "ok": 480,
+        "over_500ms": 0,
+        "p50_ms": 13.31,
+        "p95_ms": 20.62,
+        "p99_ms": 31.07,
+        "sent": 480,
+        "success_p95_ms": 20.62
+      },
+      "old_history": {
+        "codes": {
+          "200": 360
+        },
+        "ok": 360,
+        "over_500ms": 0,
+        "p50_ms": 14.6,
+        "p95_ms": 24.18,
+        "p99_ms": 68.25,
+        "sent": 360,
+        "success_p95_ms": 24.18
+      },
+      "resolve": {
+        "codes": {
+          "200": 60
+        },
+        "ok": 60,
+        "over_500ms": 0,
+        "p50_ms": 17.32,
+        "p95_ms": 24.82,
+        "p99_ms": 29.01,
+        "sent": 60,
+        "success_p95_ms": 24.82
+      },
+      "retry": {
+        "codes": {
+          "200": 60
+        },
+        "ok": 60,
+        "over_500ms": 0,
+        "p50_ms": 12.35,
+        "p95_ms": 19.82,
+        "p99_ms": 21.53,
+        "sent": 60,
+        "success_p95_ms": 19.82
+      },
+      "search": {
+        "codes": {
+          "200": 300
+        },
+        "ok": 300,
+        "over_500ms": 1,
+        "p50_ms": 21.89,
+        "p95_ms": 39.33,
+        "p99_ms": 51.25,
+        "sent": 300,
+        "success_p95_ms": 39.33
+      },
+      "summary": {
+        "codes": {
+          "200": 300
+        },
+        "ok": 300,
+        "over_500ms": 0,
+        "p50_ms": 13.37,
+        "p95_ms": 23.08,
+        "p99_ms": 36.57,
+        "sent": 300,
+        "success_p95_ms": 23.08
+      },
+      "user_list": {
+        "codes": {
+          "200": 600
+        },
+        "ok": 600,
+        "over_500ms": 0,
+        "p50_ms": 19.93,
+        "p95_ms": 28.41,
+        "p99_ms": 38.63,
+        "sent": 600,
+        "success_p95_ms": 28.41
+      }
+    },
+    "by_start_minute": [
+      {
+        "codes": {
+          "200": 576,
+          "201": 24
+        },
+        "max_ms": 639.41,
+        "ok": 600,
+        "over_500ms": 1,
+        "p50_ms": 16.65,
+        "p95_ms": 30.47,
+        "p99_ms": 92.73,
+        "round": 1,
+        "sent": 600,
+        "start_s": 0,
+        "success_p95_ms": 30.47
+      },
+      {
+        "codes": {
+          "200": 576,
+          "201": 24
+        },
+        "max_ms": 68.25,
+        "ok": 600,
+        "over_500ms": 0,
+        "p50_ms": 14.59,
+        "p95_ms": 27.49,
+        "p99_ms": 39.7,
+        "round": 1,
+        "sent": 600,
+        "start_s": 60,
+        "success_p95_ms": 27.49
+      },
+      {
+        "codes": {
+          "200": 576,
+          "201": 24
+        },
+        "max_ms": 55.61,
+        "ok": 600,
+        "over_500ms": 0,
+        "p50_ms": 14.51,
+        "p95_ms": 26.14,
+        "p99_ms": 37.95,
+        "round": 1,
+        "sent": 600,
+        "start_s": 120,
+        "success_p95_ms": 26.14
+      },
+      {
+        "codes": {
+          "200": 576,
+          "201": 24
+        },
+        "max_ms": 74.95,
+        "ok": 600,
+        "over_500ms": 0,
+        "p50_ms": 14.95,
+        "p95_ms": 26.82,
+        "p99_ms": 38.63,
+        "round": 1,
+        "sent": 600,
+        "start_s": 180,
+        "success_p95_ms": 26.82
+      },
+      {
+        "codes": {
+          "200": 576,
+          "201": 24
+        },
+        "max_ms": 50.53,
+        "ok": 600,
+        "over_500ms": 0,
+        "p50_ms": 14.59,
+        "p95_ms": 27.74,
+        "p99_ms": 38.02,
+        "round": 1,
+        "sent": 600,
+        "start_s": 240,
+        "success_p95_ms": 27.74
+      }
+    ],
+    "capacity_skips": 0,
+    "completed_flows": 60,
+    "completion_pct": 100.0,
+    "elapsed_s": 300,
+    "failures": {},
+    "flow_p95_ms": 137.74,
+    "goodput_per_second": 10.0,
+    "intended_flows": 60,
+    "nodes": {
+      "0": {
+        "codes": {
+          "200": 1440,
+          "201": 60
+        },
+        "ok": 1500,
+        "over_500ms": 1,
+        "p50_ms": 15.21,
+        "p95_ms": 28.2,
+        "p99_ms": 43.29,
+        "sent": 1500,
+        "success_p95_ms": 28.2
+      },
+      "1": {
+        "codes": {
+          "200": 1440,
+          "201": 60
+        },
+        "ok": 1500,
+        "over_500ms": 0,
+        "p50_ms": 15.0,
+        "p95_ms": 27.48,
+        "p99_ms": 39.7,
+        "sent": 1500,
+        "success_p95_ms": 27.48
+      }
+    },
+    "not_sent": 0,
+    "paired_timings": {
+      "app_over_500ms": 0,
+      "app_p95_ms": null,
+      "app_p99_ms": null,
+      "count": 0,
+      "outside_app_p95_ms": null,
+      "slow_client_with_app_under_500ms": 0
+    },
+    "peak_inflight": 4,
+    "phases": {},
+    "planned": 3000,
+    "windows": [
+      {
+        "not_sent": 0,
+        "p95_ms": 27.9,
+        "p95_start_lag_ms": 2.2,
+        "p99_ms": 40.61,
+        "peak_inflight": 4,
+        "success": 3000
+      }
+    ],
+    "within_500ms": 2999
+  }
+}

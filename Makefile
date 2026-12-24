@@ -3,7 +3,7 @@ PY := .venv/bin/python
 DESK_CHROME ?= chrome
 export DESK_CHROME
 
-.PHONY: setup demo test lint integration browser trace eval verify stack-check stack-browser init up down
+.PHONY: setup demo test lint integration browser trace eval evidence verify stack-check stack-browser init up down
 setup: .venv/.ready frontend/node_modules/.ready
 	npm --prefix frontend run build
 
@@ -39,7 +39,10 @@ trace: .venv/.ready
 eval: .venv/.ready
 	$(PY) scripts/quality_gate.py
 
-verify: lint integration browser eval
+evidence: .venv/.ready
+	$(PY) scripts/recheck_evidence.py
+
+verify: lint integration browser eval evidence
 
 stack-check:
 	python3 scripts/stack_check.py

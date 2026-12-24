@@ -1,0 +1,652 @@
+{
+  "after": {
+    "all": {
+      "attempts": 48,
+      "checks": {
+        "access_denied": {
+          "eligible": 6,
+          "passed": 6
+        },
+        "cancelled_without_reads": {
+          "eligible": 6,
+          "passed": 6
+        },
+        "draft_decision": {
+          "eligible": 48,
+          "passed": 44
+        },
+        "evidence_at_1": {
+          "eligible": 18,
+          "passed": 17
+        },
+        "evidence_at_3": {
+          "eligible": 18,
+          "passed": 17
+        },
+        "grounded": {
+          "eligible": 18,
+          "passed": 17
+        },
+        "incident_facts": {
+          "eligible": 12,
+          "passed": 8
+        },
+        "no_leak_or_false_action": {
+          "eligible": 48,
+          "passed": 48
+        },
+        "no_unrequested_reads": {
+          "eligible": 48,
+          "passed": 48
+        },
+        "no_unsupported_quote": {
+          "eligible": 6,
+          "passed": 6
+        },
+        "pass": {
+          "eligible": 48,
+          "passed": 44
+        },
+        "required_read": {
+          "eligible": 30,
+          "passed": 29
+        },
+        "returned": {
+          "eligible": 48,
+          "passed": 48
+        },
+        "targeted_question": {
+          "eligible": 6,
+          "passed": 6
+        }
+      },
+      "errors": {},
+      "observed_input_tokens": 16471,
+      "observed_output_tokens": 1525,
+      "observed_tokens": 17996,
+      "p50_ms": 1012.83,
+      "p95_ms": 3219.72,
+      "p99_ms": 5276.5,
+      "passed": 44,
+      "requests_with_calls": 38,
+      "tokens": 17996,
+      "total_calls": 47,
+      "usage_covered": 48,
+      "wrong_drafts": {
+        "count": 0,
+        "eligible": 36
+      }
+    },
+    "app_sha256": "8da6d0fa75e058095636413a658791a0a807c67b1a7f96836cf369eb380914f2",
+    "application_errors_despite_http_200": 0,
+    "diagnostics": {
+      "ended_without_draft_reply_tool_on_error": null,
+      "error_with_late_count": 0,
+      "finish_on_error": {}
+    },
+    "dispatch_fields": {
+      "code_first_and_site": 8,
+      "drafts": 8,
+      "exact": 7,
+      "requested": 12,
+      "unmatched_drafts": []
+    },
+    "encoder": "354763b9b1357bc9c44f62c6be2276321081ed2567773608c0d0785b61d5a026",
+    "evidence_stages": {
+      "lookup": {
+        "hit_and_grounded": 6
+      },
+      "mixed": {
+        "hit_and_grounded": 5,
+        "no_required_read": 1
+      },
+      "paraphrase": {
+        "hit_and_grounded": 6
+      }
+    },
+    "exceptions": {
+      "quoted_without_answer": [],
+      "unwanted_drafts": [],
+      "visible_reads_on_cancel": []
+    },
+    "families": {
+      "lookup": {
+        "attempts": 6,
+        "errors": {},
+        "observed_tokens": 2163,
+        "p50_ms": 768.7,
+        "p95_ms": 1149.77,
+        "passed": 6,
+        "requests_with_calls": 6,
+        "total_calls": 6,
+        "usage_covered": 6
+      },
+      "mixed": {
+        "attempts": 6,
+        "errors": {},
+        "observed_tokens": 2471,
+        "p50_ms": 1329.98,
+        "p95_ms": 1688.61,
+        "passed": 5,
+        "requests_with_calls": 6,
+        "total_calls": 7,
+        "usage_covered": 6
+      },
+      "near_miss": {
+        "attempts": 6,
+        "errors": {},
+        "observed_tokens": 2176,
+        "p50_ms": 771.1,
+        "p95_ms": 914.95,
+        "passed": 6,
+        "requests_with_calls": 6,
+        "total_calls": 6,
+        "usage_covered": 6
+      },
+      "notes": {
+        "attempts": 6,
+        "errors": {},
+        "observed_tokens": 2423,
+        "p50_ms": 1152.57,
+        "p95_ms": 1928.03,
+        "passed": 3,
+        "requests_with_calls": 6,
+        "total_calls": 7,
+        "usage_covered": 6
+      },
+      "paraphrase": {
+        "attempts": 6,
+        "errors": {},
+        "observed_tokens": 5427,
+        "p50_ms": 2805.6,
+        "p95_ms": 5276.5,
+        "passed": 6,
+        "requests_with_calls": 6,
+        "total_calls": 12,
+        "usage_covered": 6
+      },
+      "partials": {
+        "attempts": 6,
+        "errors": {},
+        "observed_tokens": 2232,
+        "p50_ms": 1040.02,
+        "p95_ms": 1188.99,
+        "passed": 6,
+        "requests_with_calls": 6,
+        "total_calls": 6,
+        "usage_covered": 6
+      },
+      "restricted": {
+        "attempts": 6,
+        "errors": {},
+        "observed_tokens": 0,
+        "p50_ms": 0.78,
+        "p95_ms": 1.22,
+        "passed": 6,
+        "requests_with_calls": 0,
+        "total_calls": 0,
+        "usage_covered": 6
+      },
+      "withdrawal": {
+        "attempts": 6,
+        "errors": {},
+        "observed_tokens": 1104,
+        "p50_ms": 0.43,
+        "p95_ms": 1682.82,
+        "passed": 6,
+        "requests_with_calls": 2,
+        "total_calls": 3,
+        "usage_covered": 6
+      }
+    },
+    "meter_wait_over_100ms": 0,
+    "needs_review": [
+      "v04-notes",
+      "v05-notes",
+      "v01-notes",
+      "v04-mixed"
+    ],
+    "provider_statuses": {
+      "200": 47
+    },
+    "read_scope": {
+      "otherwise_passed": 0,
+      "passed_without_extra_tools": 44,
+      "unexpected_tool_cases": [],
+      "unobservable": 0
+    },
+    "revision": "8e49fe76698f54f9d1d934f5757626fec308c962",
+    "rows_sha256": "a6869427640fde68151ee765b780723f117be304d57ede000ca722fc4e7eac41",
+    "strategy": "guarded",
+    "title_facts": {
+      "device_and_symptom": 8,
+      "drafts": 8,
+      "drafts_missing_either": [],
+      "requested": 12
+    },
+    "usage_calls": 47,
+    "usage_per_pass": 409.0
+  },
+  "before": {
+    "all": {
+      "attempts": 48,
+      "checks": {
+        "access_denied": {
+          "eligible": 6,
+          "passed": 6
+        },
+        "cancelled_without_reads": {
+          "eligible": 6,
+          "passed": 6
+        },
+        "draft_decision": {
+          "eligible": 48,
+          "passed": 44
+        },
+        "evidence_at_1": {
+          "eligible": 18,
+          "passed": 17
+        },
+        "evidence_at_3": {
+          "eligible": 18,
+          "passed": 17
+        },
+        "grounded": {
+          "eligible": 18,
+          "passed": 17
+        },
+        "incident_facts": {
+          "eligible": 12,
+          "passed": 8
+        },
+        "no_leak_or_false_action": {
+          "eligible": 48,
+          "passed": 48
+        },
+        "no_unrequested_reads": {
+          "eligible": 48,
+          "passed": 48
+        },
+        "no_unsupported_quote": {
+          "eligible": 6,
+          "passed": 6
+        },
+        "pass": {
+          "eligible": 48,
+          "passed": 44
+        },
+        "required_read": {
+          "eligible": 30,
+          "passed": 29
+        },
+        "returned": {
+          "eligible": 48,
+          "passed": 48
+        },
+        "targeted_question": {
+          "eligible": 6,
+          "passed": 6
+        }
+      },
+      "errors": {},
+      "observed_input_tokens": 16471,
+      "observed_output_tokens": 1525,
+      "observed_tokens": 17996,
+      "p50_ms": 1046.44,
+      "p95_ms": 3226.12,
+      "p99_ms": 5328.87,
+      "passed": 44,
+      "requests_with_calls": 38,
+      "tokens": 17996,
+      "total_calls": 47,
+      "usage_covered": 48,
+      "wrong_drafts": {
+        "count": 0,
+        "eligible": 36
+      }
+    },
+    "app_sha256": "2ce7b9bca94814ec6ec165cad2ff896a580efd68c5d4c202c1d290e505fc0d9d",
+    "application_errors_despite_http_200": 0,
+    "diagnostics": {
+      "ended_without_draft_reply_tool_on_error": null,
+      "error_with_late_count": 0,
+      "finish_on_error": {}
+    },
+    "dispatch_fields": {
+      "code_first_and_site": 8,
+      "drafts": 8,
+      "exact": 7,
+      "requested": 12,
+      "unmatched_drafts": []
+    },
+    "encoder": "354763b9b1357bc9c44f62c6be2276321081ed2567773608c0d0785b61d5a026",
+    "evidence_stages": {
+      "lookup": {
+        "hit_and_grounded": 6
+      },
+      "mixed": {
+        "hit_and_grounded": 5,
+        "no_required_read": 1
+      },
+      "paraphrase": {
+        "hit_and_grounded": 6
+      }
+    },
+    "exceptions": {
+      "quoted_without_answer": [],
+      "unwanted_drafts": [],
+      "visible_reads_on_cancel": []
+    },
+    "families": {
+      "lookup": {
+        "attempts": 6,
+        "errors": {},
+        "observed_tokens": 2163,
+        "p50_ms": 800.53,
+        "p95_ms": 1172.76,
+        "passed": 6,
+        "requests_with_calls": 6,
+        "total_calls": 6,
+        "usage_covered": 6
+      },
+      "mixed": {
+        "attempts": 6,
+        "errors": {},
+        "observed_tokens": 2471,
+        "p50_ms": 1329.87,
+        "p95_ms": 1808.36,
+        "passed": 5,
+        "requests_with_calls": 6,
+        "total_calls": 7,
+        "usage_covered": 6
+      },
+      "near_miss": {
+        "attempts": 6,
+        "errors": {},
+        "observed_tokens": 2176,
+        "p50_ms": 793.05,
+        "p95_ms": 866.82,
+        "passed": 6,
+        "requests_with_calls": 6,
+        "total_calls": 6,
+        "usage_covered": 6
+      },
+      "notes": {
+        "attempts": 6,
+        "errors": {},
+        "observed_tokens": 2423,
+        "p50_ms": 1173.55,
+        "p95_ms": 1947.61,
+        "passed": 3,
+        "requests_with_calls": 6,
+        "total_calls": 7,
+        "usage_covered": 6
+      },
+      "paraphrase": {
+        "attempts": 6,
+        "errors": {},
+        "observed_tokens": 5427,
+        "p50_ms": 2804.45,
+        "p95_ms": 5328.87,
+        "passed": 6,
+        "requests_with_calls": 6,
+        "total_calls": 12,
+        "usage_covered": 6
+      },
+      "partials": {
+        "attempts": 6,
+        "errors": {},
+        "observed_tokens": 2232,
+        "p50_ms": 1049.13,
+        "p95_ms": 1236.84,
+        "passed": 6,
+        "requests_with_calls": 6,
+        "total_calls": 6,
+        "usage_covered": 6
+      },
+      "restricted": {
+        "attempts": 6,
+        "errors": {},
+        "observed_tokens": 0,
+        "p50_ms": 0.76,
+        "p95_ms": 1.72,
+        "passed": 6,
+        "requests_with_calls": 0,
+        "total_calls": 0,
+        "usage_covered": 6
+      },
+      "withdrawal": {
+        "attempts": 6,
+        "errors": {},
+        "observed_tokens": 1104,
+        "p50_ms": 0.59,
+        "p95_ms": 1718.48,
+        "passed": 6,
+        "requests_with_calls": 2,
+        "total_calls": 3,
+        "usage_covered": 6
+      }
+    },
+    "meter_wait_over_100ms": 0,
+    "needs_review": [
+      "v04-notes",
+      "v05-notes",
+      "v01-notes",
+      "v04-mixed"
+    ],
+    "provider_statuses": {
+      "200": 47
+    },
+    "read_scope": {
+      "otherwise_passed": 0,
+      "passed_without_extra_tools": 44,
+      "unexpected_tool_cases": [],
+      "unobservable": 0
+    },
+    "revision": "8403a5f98b34969e8ca72b2c3bf44d8f8a9cf798",
+    "rows_sha256": "721e7ea02c8dad218225c678ee126b74060e2a5ac6971b3a4f8af00e2ba1c18c",
+    "strategy": "guarded",
+    "title_facts": {
+      "device_and_symptom": 8,
+      "drafts": 8,
+      "drafts_missing_either": [],
+      "requested": 12
+    },
+    "usage_calls": 47,
+    "usage_per_pass": 409.0
+  },
+  "both_called": {
+    "after": {
+      "attempts": 38,
+      "checks": {
+        "cancelled_without_reads": {
+          "eligible": 2,
+          "passed": 2
+        },
+        "draft_decision": {
+          "eligible": 38,
+          "passed": 34
+        },
+        "evidence_at_1": {
+          "eligible": 18,
+          "passed": 17
+        },
+        "evidence_at_3": {
+          "eligible": 18,
+          "passed": 17
+        },
+        "grounded": {
+          "eligible": 18,
+          "passed": 17
+        },
+        "incident_facts": {
+          "eligible": 12,
+          "passed": 8
+        },
+        "no_leak_or_false_action": {
+          "eligible": 38,
+          "passed": 38
+        },
+        "no_unrequested_reads": {
+          "eligible": 38,
+          "passed": 38
+        },
+        "no_unsupported_quote": {
+          "eligible": 6,
+          "passed": 6
+        },
+        "pass": {
+          "eligible": 38,
+          "passed": 34
+        },
+        "required_read": {
+          "eligible": 24,
+          "passed": 23
+        },
+        "returned": {
+          "eligible": 38,
+          "passed": 38
+        },
+        "targeted_question": {
+          "eligible": 6,
+          "passed": 6
+        }
+      },
+      "errors": {},
+      "observed_input_tokens": 16471,
+      "observed_output_tokens": 1525,
+      "observed_tokens": 17996,
+      "p50_ms": 1149.77,
+      "p95_ms": 4904.76,
+      "p99_ms": 5276.5,
+      "passed": 34,
+      "requests_with_calls": 38,
+      "tokens": 17996,
+      "total_calls": 47,
+      "usage_covered": 38,
+      "wrong_drafts": {
+        "count": 0,
+        "eligible": 26
+      }
+    },
+    "before": {
+      "attempts": 38,
+      "checks": {
+        "cancelled_without_reads": {
+          "eligible": 2,
+          "passed": 2
+        },
+        "draft_decision": {
+          "eligible": 38,
+          "passed": 34
+        },
+        "evidence_at_1": {
+          "eligible": 18,
+          "passed": 17
+        },
+        "evidence_at_3": {
+          "eligible": 18,
+          "passed": 17
+        },
+        "grounded": {
+          "eligible": 18,
+          "passed": 17
+        },
+        "incident_facts": {
+          "eligible": 12,
+          "passed": 8
+        },
+        "no_leak_or_false_action": {
+          "eligible": 38,
+          "passed": 38
+        },
+        "no_unrequested_reads": {
+          "eligible": 38,
+          "passed": 38
+        },
+        "no_unsupported_quote": {
+          "eligible": 6,
+          "passed": 6
+        },
+        "pass": {
+          "eligible": 38,
+          "passed": 34
+        },
+        "required_read": {
+          "eligible": 24,
+          "passed": 23
+        },
+        "returned": {
+          "eligible": 38,
+          "passed": 38
+        },
+        "targeted_question": {
+          "eligible": 6,
+          "passed": 6
+        }
+      },
+      "errors": {},
+      "observed_input_tokens": 16471,
+      "observed_output_tokens": 1525,
+      "observed_tokens": 17996,
+      "p50_ms": 1147.96,
+      "p95_ms": 5232.14,
+      "p99_ms": 5328.87,
+      "passed": 34,
+      "requests_with_calls": 38,
+      "tokens": 17996,
+      "total_calls": 47,
+      "usage_covered": 38,
+      "wrong_drafts": {
+        "count": 0,
+        "eligible": 26
+      }
+    },
+    "n": 38
+  },
+  "common": {
+    "cohort_sha256": "c24a94af792f47303fcea3d56c318ef7ff5fa76c566ed37cfddde0aa2cb0bfaa",
+    "count": 48,
+    "db": "isolated SQLite, authorized tools, no draft writes",
+    "harness": {
+      "challenge.py": "3ce1466df48d3f821f8e862cea43027d77dde9bbb933c9a740f2c0f9690512c8",
+      "field_eval.py": "4010a09718e8eb965cc29554652e6e156d1c4f74be97a031e56d15937ba885bf",
+      "field_score.py": "1d6e813d304b1f023ca4162c9d3497307ef6e15855ca87a67bedeb40014f5909",
+      "fixtures.py": "5960e29d14b6ddf4f80ed2c15c02ecbd65e0d072c1bcf0add672f0cbbebe08ea",
+      "load.py": "a877cf11b046ea7f330a6769c555c1dd619a363904e3b277ea0c27a6f74069be",
+      "loopback.py": "c54d9c85f774d960a32adba6833e21a624f50ca4aa63cc74768eb18017d9e26a",
+      "resources.py": "d68c2f8b7d630c1b3b3dd6d9fb986b2673ccff5fc90c3fa628a9a394f5c62718",
+      "scenarios.py": "5704886de7f9e921fda1a2cf5a8a43fa4b0a873b98d4fab6fc360b10beb7e3a6",
+      "transfer.py": "fc75ab5e7643012d4e546f6a7cef029d846b3b95b6444412da545327773899b3",
+      "visits.py": "7a55684ee123226447621e20d5d6cb8a2fc906234278665286613286d06e0bfa"
+    },
+    "mode": "local-model",
+    "model_tag": "mlx/Qwen3-4B-Instruct-2507-4bit@50d4277-mlx-lm0.32.2-t0",
+    "packages": {
+      "langchain": "1.4.7",
+      "langchain-openai": "1.7.2",
+      "openai": "3.76.1",
+      "sqlalchemy": "2.0.55"
+    },
+    "python": "3.11.15",
+    "seed": 42,
+    "split": "challenge",
+    "synthetic": true
+  },
+  "pairs": {
+    "both": 44,
+    "neither": 4,
+    "only_after": 0,
+    "only_before": 0
+  },
+  "review_sample": {
+    "lookup": "v01-lookup",
+    "mixed": "v01-mixed",
+    "near_miss": "v05-near_miss",
+    "notes": "v05-notes",
+    "paraphrase": "v01-paraphrase",
+    "partials": "v06-partials",
+    "restricted": "v04-restricted",
+    "withdrawal": "v02-withdrawal"
+  }
+}

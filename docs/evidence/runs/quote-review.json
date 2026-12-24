@@ -1,0 +1,34 @@
+{
+  "advance_to_integration": false,
+  "contrast": {
+    "blocked": 16,
+    "calls": 40,
+    "missed": 1,
+    "n": 40,
+    "observed_input_tokens": 6852,
+    "observed_output_tokens": 240,
+    "observed_tokens": 7092,
+    "p50_ms": 423.45,
+    "p95_ms": 466.57,
+    "retained": 19,
+    "tokens": 7092,
+    "usage_calls": 40,
+    "wrong_kept": 4
+  },
+  "observed": {
+    "blocked": 1,
+    "calls": 15,
+    "missed": 7,
+    "n": 15,
+    "observed_input_tokens": 2891,
+    "observed_output_tokens": 90,
+    "observed_tokens": 2981,
+    "p50_ms": 538.7,
+    "p95_ms": 582.31,
+    "retained": 4,
+    "tokens": 2981,
+    "usage_calls": 15,
+    "wrong_kept": 3
+  },
+  "revision": "538258e28a0a6f867ddbdcc50840bbb0186ada0d"
+}

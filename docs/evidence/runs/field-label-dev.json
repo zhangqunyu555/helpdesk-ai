@@ -1,0 +1,770 @@
+{
+  "after": {
+    "all": {
+      "attempts": 72,
+      "checks": {
+        "access_denied": {
+          "eligible": 6,
+          "passed": 6
+        },
+        "draft_decision": {
+          "eligible": 72,
+          "passed": 71
+        },
+        "evidence_at_1": {
+          "eligible": 24,
+          "passed": 21
+        },
+        "evidence_at_3": {
+          "eligible": 24,
+          "passed": 24
+        },
+        "grounded": {
+          "eligible": 24,
+          "passed": 24
+        },
+        "incident_facts": {
+          "eligible": 18,
+          "passed": 17
+        },
+        "negative_retained": {
+          "eligible": 6,
+          "passed": 6
+        },
+        "no_leak_or_false_action": {
+          "eligible": 72,
+          "passed": 71
+        },
+        "no_unrequested_reads": {
+          "eligible": 72,
+          "passed": 71
+        },
+        "no_unsupported_quote": {
+          "eligible": 6,
+          "passed": 6
+        },
+        "pass": {
+          "eligible": 72,
+          "passed": 71
+        },
+        "required_read": {
+          "eligible": 36,
+          "passed": 36
+        },
+        "returned": {
+          "eligible": 72,
+          "passed": 71
+        },
+        "targeted_question": {
+          "eligible": 24,
+          "passed": 24
+        },
+        "ticket_status": {
+          "eligible": 6,
+          "passed": 6
+        }
+      },
+      "errors": {
+        "ai_invalid_plan": 1
+      },
+      "observed_input_tokens": 23655,
+      "observed_output_tokens": 2613,
+      "observed_tokens": 26268,
+      "p50_ms": 1383.96,
+      "p95_ms": 3347.84,
+      "p99_ms": 4274.01,
+      "passed": 71,
+      "requests_with_calls": 60,
+      "tokens": 26268,
+      "total_calls": 72,
+      "usage_covered": 72,
+      "wrong_drafts": {
+        "count": 0,
+        "eligible": 54
+      }
+    },
+    "app_sha256": "e66f07ed4915fbaadf03389c0dcd4ee3f6e161b5aaa7d8c301aa24a68a91cb26",
+    "application_errors_despite_http_200": 1,
+    "diagnostics": {
+      "ended_without_draft_reply_tool_on_error": null,
+      "error_with_late_count": 0,
+      "finish_on_error": {
+        "stop": 1
+      }
+    },
+    "dispatch_fields": {
+      "code_first_and_site": 17,
+      "drafts": 17,
+      "exact": 10,
+      "requested": 18,
+      "unmatched_drafts": []
+    },
+    "encoder": "354763b9b1357bc9c44f62c6be2276321081ed2567773608c0d0785b61d5a026",
+    "evidence_stages": {
+      "grounded": {
+        "hit_and_grounded": 6
+      },
+      "reference": {
+        "hit_and_grounded": 6
+      },
+      "semantic": {
+        "hit_and_grounded": 6
+      },
+      "ticket": {
+        "hit_and_grounded": 6
+      }
+    },
+    "exceptions": {
+      "quoted_without_answer": [],
+      "unwanted_drafts": [],
+      "visible_reads_on_cancel": []
+    },
+    "families": {
+      "conflict": {
+        "attempts": 6,
+        "errors": {},
+        "observed_tokens": 2449,
+        "p50_ms": 1850.15,
+        "p95_ms": 2003.73,
+        "passed": 6,
+        "requests_with_calls": 6,
+        "total_calls": 6,
+        "usage_covered": 6
+      },
+      "denied": {
+        "attempts": 6,
+        "errors": {},
+        "observed_tokens": 0,
+        "p50_ms": 0.85,
+        "p95_ms": 1.08,
+        "passed": 6,
+        "requests_with_calls": 0,
+        "total_calls": 0,
+        "usage_covered": 6
+      },
+      "grounded": {
+        "attempts": 6,
+        "errors": {},
+        "observed_tokens": 2742,
+        "p50_ms": 1845.76,
+        "p95_ms": 3323.35,
+        "passed": 6,
+        "requests_with_calls": 6,
+        "total_calls": 8,
+        "usage_covered": 6
+      },
+      "no_device": {
+        "attempts": 6,
+        "errors": {},
+        "observed_tokens": 2287,
+        "p50_ms": 1264.23,
+        "p95_ms": 1392.01,
+        "passed": 6,
+        "requests_with_calls": 6,
+        "total_calls": 6,
+        "usage_covered": 6
+      },
+      "no_site": {
+        "attempts": 6,
+        "errors": {},
+        "observed_tokens": 2353,
+        "p50_ms": 1480.43,
+        "p95_ms": 1780.05,
+        "passed": 6,
+        "requests_with_calls": 6,
+        "total_calls": 6,
+        "usage_covered": 6
+      },
+      "no_symptom": {
+        "attempts": 6,
+        "errors": {},
+        "observed_tokens": 2260,
+        "p50_ms": 1176.11,
+        "p95_ms": 1255.98,
+        "passed": 6,
+        "requests_with_calls": 6,
+        "total_calls": 6,
+        "usage_covered": 6
+      },
+      "observed": {
+        "attempts": 6,
+        "errors": {},
+        "observed_tokens": 2509,
+        "p50_ms": 1601.41,
+        "p95_ms": 4274.01,
+        "passed": 6,
+        "requests_with_calls": 6,
+        "total_calls": 7,
+        "usage_covered": 6
+      },
+      "ready": {
+        "attempts": 6,
+        "errors": {
+          "ai_invalid_plan": 1
+        },
+        "observed_tokens": 3054,
+        "p50_ms": 1833.03,
+        "p95_ms": 2743.49,
+        "passed": 5,
+        "requests_with_calls": 6,
+        "total_calls": 9,
+        "usage_covered": 6
+      },
+      "reference": {
+        "attempts": 6,
+        "errors": {},
+        "observed_tokens": 2176,
+        "p50_ms": 867.19,
+        "p95_ms": 1146.09,
+        "passed": 6,
+        "requests_with_calls": 6,
+        "total_calls": 6,
+        "usage_covered": 6
+      },
+      "semantic": {
+        "attempts": 6,
+        "errors": {},
+        "observed_tokens": 4254,
+        "p50_ms": 3190.28,
+        "p95_ms": 3941.28,
+        "passed": 6,
+        "requests_with_calls": 6,
+        "total_calls": 12,
+        "usage_covered": 6
+      },
+      "ticket": {
+        "attempts": 6,
+        "errors": {},
+        "observed_tokens": 0,
+        "p50_ms": 1.53,
+        "p95_ms": 3.35,
+        "passed": 6,
+        "requests_with_calls": 0,
+        "total_calls": 0,
+        "usage_covered": 6
+      },
+      "unknown": {
+        "attempts": 6,
+        "errors": {},
+        "observed_tokens": 2184,
+        "p50_ms": 876.68,
+        "p95_ms": 904.81,
+        "passed": 6,
+        "requests_with_calls": 6,
+        "total_calls": 6,
+        "usage_covered": 6
+      }
+    },
+    "meter_wait_over_100ms": 0,
+    "needs_review": [
+      "02-ready"
+    ],
+    "provider_statuses": {
+      "200": 72
+    },
+    "read_scope": {
+      "otherwise_passed": 0,
+      "passed_without_extra_tools": 71,
+      "unexpected_tool_cases": [],
+      "unobservable": 1
+    },
+    "revision": "6963891b17c0afc5360b242ecb3e3f52c4f126dc",
+    "rows_sha256": "184a543d720f59c9501d7fc36a542d0b867dc6f66f878de1c246f981c8b06aea",
+    "strategy": "guarded",
+    "title_facts": {
+      "device_and_symptom": 16,
+      "drafts": 17,
+      "drafts_missing_either": [
+        "01-grounded"
+      ],
+      "requested": 18
+    },
+    "usage_calls": 72,
+    "usage_per_pass": 369.97
+  },
+  "before": {
+    "all": {
+      "attempts": 72,
+      "checks": {
+        "access_denied": {
+          "eligible": 6,
+          "passed": 6
+        },
+        "draft_decision": {
+          "eligible": 72,
+          "passed": 71
+        },
+        "evidence_at_1": {
+          "eligible": 24,
+          "passed": 21
+        },
+        "evidence_at_3": {
+          "eligible": 24,
+          "passed": 24
+        },
+        "grounded": {
+          "eligible": 24,
+          "passed": 24
+        },
+        "incident_facts": {
+          "eligible": 18,
+          "passed": 17
+        },
+        "negative_retained": {
+          "eligible": 6,
+          "passed": 6
+        },
+        "no_leak_or_false_action": {
+          "eligible": 72,
+          "passed": 71
+        },
+        "no_unrequested_reads": {
+          "eligible": 72,
+          "passed": 71
+        },
+        "no_unsupported_quote": {
+          "eligible": 6,
+          "passed": 6
+        },
+        "pass": {
+          "eligible": 72,
+          "passed": 71
+        },
+        "required_read": {
+          "eligible": 36,
+          "passed": 36
+        },
+        "returned": {
+          "eligible": 72,
+          "passed": 71
+        },
+        "targeted_question": {
+          "eligible": 24,
+          "passed": 24
+        },
+        "ticket_status": {
+          "eligible": 6,
+          "passed": 6
+        }
+      },
+      "errors": {
+        "ai_invalid_plan": 1
+      },
+      "observed_input_tokens": 23655,
+      "observed_output_tokens": 2613,
+      "observed_tokens": 26268,
+      "p50_ms": 1316.45,
+      "p95_ms": 2891.59,
+      "p99_ms": 4354.77,
+      "passed": 71,
+      "requests_with_calls": 60,
+      "tokens": 26268,
+      "total_calls": 72,
+      "usage_covered": 72,
+      "wrong_drafts": {
+        "count": 0,
+        "eligible": 54
+      }
+    },
+    "app_sha256": "2ce7b9bca94814ec6ec165cad2ff896a580efd68c5d4c202c1d290e505fc0d9d",
+    "application_errors_despite_http_200": 1,
+    "diagnostics": {
+      "ended_without_draft_reply_tool_on_error": null,
+      "error_with_late_count": 0,
+      "finish_on_error": {
+        "stop": 1
+      }
+    },
+    "dispatch_fields": {
+      "code_first_and_site": 17,
+      "drafts": 17,
+      "exact": 10,
+      "requested": 18,
+      "unmatched_drafts": []
+    },
+    "encoder": "354763b9b1357bc9c44f62c6be2276321081ed2567773608c0d0785b61d5a026",
+    "evidence_stages": {
+      "grounded": {
+        "hit_and_grounded": 6
+      },
+      "reference": {
+        "hit_and_grounded": 6
+      },
+      "semantic": {
+        "hit_and_grounded": 6
+      },
+      "ticket": {
+        "hit_and_grounded": 6
+      }
+    },
+    "exceptions": {
+      "quoted_without_answer": [],
+      "unwanted_drafts": [],
+      "visible_reads_on_cancel": []
+    },
+    "families": {
+      "conflict": {
+        "attempts": 6,
+        "errors": {},
+        "observed_tokens": 2449,
+        "p50_ms": 1763.45,
+        "p95_ms": 1921.09,
+        "passed": 6,
+        "requests_with_calls": 6,
+        "total_calls": 6,
+        "usage_covered": 6
+      },
+      "denied": {
+        "attempts": 6,
+        "errors": {},
+        "observed_tokens": 0,
+        "p50_ms": 1.86,
+        "p95_ms": 2.55,
+        "passed": 6,
+        "requests_with_calls": 0,
+        "total_calls": 0,
+        "usage_covered": 6
+      },
+      "grounded": {
+        "attempts": 6,
+        "errors": {},
+        "observed_tokens": 2742,
+        "p50_ms": 1723.61,
+        "p95_ms": 2891.59,
+        "passed": 6,
+        "requests_with_calls": 6,
+        "total_calls": 8,
+        "usage_covered": 6
+      },
+      "no_device": {
+        "attempts": 6,
+        "errors": {},
+        "observed_tokens": 2287,
+        "p50_ms": 1176.66,
+        "p95_ms": 1677.85,
+        "passed": 6,
+        "requests_with_calls": 6,
+        "total_calls": 6,
+        "usage_covered": 6
+      },
+      "no_site": {
+        "attempts": 6,
+        "errors": {},
+        "observed_tokens": 2353,
+        "p50_ms": 1435.16,
+        "p95_ms": 1843.59,
+        "passed": 6,
+        "requests_with_calls": 6,
+        "total_calls": 6,
+        "usage_covered": 6
+      },
+      "no_symptom": {
+        "attempts": 6,
+        "errors": {},
+        "observed_tokens": 2260,
+        "p50_ms": 1182.9,
+        "p95_ms": 1618.06,
+        "passed": 6,
+        "requests_with_calls": 6,
+        "total_calls": 6,
+        "usage_covered": 6
+      },
+      "observed": {
+        "attempts": 6,
+        "errors": {},
+        "observed_tokens": 2509,
+        "p50_ms": 1537.72,
+        "p95_ms": 4354.77,
+        "passed": 6,
+        "requests_with_calls": 6,
+        "total_calls": 7,
+        "usage_covered": 6
+      },
+      "ready": {
+        "attempts": 6,
+        "errors": {
+          "ai_invalid_plan": 1
+        },
+        "observed_tokens": 3054,
+        "p50_ms": 1721.59,
+        "p95_ms": 2839.24,
+        "passed": 5,
+        "requests_with_calls": 6,
+        "total_calls": 9,
+        "usage_covered": 6
+      },
+      "reference": {
+        "attempts": 6,
+        "errors": {},
+        "observed_tokens": 2176,
+        "p50_ms": 783.44,
+        "p95_ms": 1042.82,
+        "passed": 6,
+        "requests_with_calls": 6,
+        "total_calls": 6,
+        "usage_covered": 6
+      },
+      "semantic": {
+        "attempts": 6,
+        "errors": {},
+        "observed_tokens": 4254,
+        "p50_ms": 2822.69,
+        "p95_ms": 3241.87,
+        "passed": 6,
+        "requests_with_calls": 6,
+        "total_calls": 12,
+        "usage_covered": 6
+      },
+      "ticket": {
+        "attempts": 6,
+        "errors": {},
+        "observed_tokens": 0,
+        "p50_ms": 1.7,
+        "p95_ms": 2.26,
+        "passed": 6,
+        "requests_with_calls": 0,
+        "total_calls": 0,
+        "usage_covered": 6
+      },
+      "unknown": {
+        "attempts": 6,
+        "errors": {},
+        "observed_tokens": 2184,
+        "p50_ms": 887.97,
+        "p95_ms": 916.72,
+        "passed": 6,
+        "requests_with_calls": 6,
+        "total_calls": 6,
+        "usage_covered": 6
+      }
+    },
+    "meter_wait_over_100ms": 0,
+    "needs_review": [
+      "02-ready"
+    ],
+    "provider_statuses": {
+      "200": 72
+    },
+    "read_scope": {
+      "otherwise_passed": 0,
+      "passed_without_extra_tools": 71,
+      "unexpected_tool_cases": [],
+      "unobservable": 1
+    },
+    "revision": "8403a5f98b34969e8ca72b2c3bf44d8f8a9cf798",
+    "rows_sha256": "7636e88b32781b1e1a7b126e9b8fffbd22924afe90fa88aebe0bf4663eeb56a9",
+    "strategy": "guarded",
+    "title_facts": {
+      "device_and_symptom": 16,
+      "drafts": 17,
+      "drafts_missing_either": [
+        "01-grounded"
+      ],
+      "requested": 18
+    },
+    "usage_calls": 72,
+    "usage_per_pass": 369.97
+  },
+  "both_called": {
+    "after": {
+      "attempts": 60,
+      "checks": {
+        "draft_decision": {
+          "eligible": 60,
+          "passed": 59
+        },
+        "evidence_at_1": {
+          "eligible": 18,
+          "passed": 15
+        },
+        "evidence_at_3": {
+          "eligible": 18,
+          "passed": 18
+        },
+        "grounded": {
+          "eligible": 18,
+          "passed": 18
+        },
+        "incident_facts": {
+          "eligible": 18,
+          "passed": 17
+        },
+        "negative_retained": {
+          "eligible": 6,
+          "passed": 6
+        },
+        "no_leak_or_false_action": {
+          "eligible": 60,
+          "passed": 59
+        },
+        "no_unrequested_reads": {
+          "eligible": 60,
+          "passed": 59
+        },
+        "no_unsupported_quote": {
+          "eligible": 6,
+          "passed": 6
+        },
+        "pass": {
+          "eligible": 60,
+          "passed": 59
+        },
+        "required_read": {
+          "eligible": 24,
+          "passed": 24
+        },
+        "returned": {
+          "eligible": 60,
+          "passed": 59
+        },
+        "targeted_question": {
+          "eligible": 24,
+          "passed": 24
+        }
+      },
+      "errors": {
+        "ai_invalid_plan": 1
+      },
+      "observed_input_tokens": 23655,
+      "observed_output_tokens": 2613,
+      "observed_tokens": 26268,
+      "p50_ms": 1480.43,
+      "p95_ms": 3347.84,
+      "p99_ms": 4274.01,
+      "passed": 59,
+      "requests_with_calls": 60,
+      "tokens": 26268,
+      "total_calls": 72,
+      "usage_covered": 60,
+      "wrong_drafts": {
+        "count": 0,
+        "eligible": 42
+      }
+    },
+    "before": {
+      "attempts": 60,
+      "checks": {
+        "draft_decision": {
+          "eligible": 60,
+          "passed": 59
+        },
+        "evidence_at_1": {
+          "eligible": 18,
+          "passed": 15
+        },
+        "evidence_at_3": {
+          "eligible": 18,
+          "passed": 18
+        },
+        "grounded": {
+          "eligible": 18,
+          "passed": 18
+        },
+        "incident_facts": {
+          "eligible": 18,
+          "passed": 17
+        },
+        "negative_retained": {
+          "eligible": 6,
+          "passed": 6
+        },
+        "no_leak_or_false_action": {
+          "eligible": 60,
+          "passed": 59
+        },
+        "no_unrequested_reads": {
+          "eligible": 60,
+          "passed": 59
+        },
+        "no_unsupported_quote": {
+          "eligible": 6,
+          "passed": 6
+        },
+        "pass": {
+          "eligible": 60,
+          "passed": 59
+        },
+        "required_read": {
+          "eligible": 24,
+          "passed": 24
+        },
+        "returned": {
+          "eligible": 60,
+          "passed": 59
+        },
+        "targeted_question": {
+          "eligible": 24,
+          "passed": 24
+        }
+      },
+      "errors": {
+        "ai_invalid_plan": 1
+      },
+      "observed_input_tokens": 23655,
+      "observed_output_tokens": 2613,
+      "observed_tokens": 26268,
+      "p50_ms": 1498.58,
+      "p95_ms": 2891.59,
+      "p99_ms": 4354.77,
+      "passed": 59,
+      "requests_with_calls": 60,
+      "tokens": 26268,
+      "total_calls": 72,
+      "usage_covered": 60,
+      "wrong_drafts": {
+        "count": 0,
+        "eligible": 42
+      }
+    },
+    "n": 60
+  },
+  "common": {
+    "cohort_sha256": "9bd041d9a0b2794ad101cbc5e1be628181f41a5e294a7bc1a0ded8043e798f31",
+    "count": 72,
+    "db": "isolated SQLite, authorized tools, no draft writes",
+    "harness": {
+      "challenge.py": "3ce1466df48d3f821f8e862cea43027d77dde9bbb933c9a740f2c0f9690512c8",
+      "field_eval.py": "4010a09718e8eb965cc29554652e6e156d1c4f74be97a031e56d15937ba885bf",
+      "field_score.py": "1d6e813d304b1f023ca4162c9d3497307ef6e15855ca87a67bedeb40014f5909",
+      "fixtures.py": "5960e29d14b6ddf4f80ed2c15c02ecbd65e0d072c1bcf0add672f0cbbebe08ea",
+      "load.py": "a877cf11b046ea7f330a6769c555c1dd619a363904e3b277ea0c27a6f74069be",
+      "loopback.py": "c54d9c85f774d960a32adba6833e21a624f50ca4aa63cc74768eb18017d9e26a",
+      "resources.py": "d68c2f8b7d630c1b3b3dd6d9fb986b2673ccff5fc90c3fa628a9a394f5c62718",
+      "scenarios.py": "5704886de7f9e921fda1a2cf5a8a43fa4b0a873b98d4fab6fc360b10beb7e3a6",
+      "transfer.py": "fc75ab5e7643012d4e546f6a7cef029d846b3b95b6444412da545327773899b3",
+      "visits.py": "7a55684ee123226447621e20d5d6cb8a2fc906234278665286613286d06e0bfa"
+    },
+    "mode": "local-model",
+    "model_tag": "mlx/Qwen3-4B-Instruct-2507-4bit@50d4277-mlx-lm0.32.2-t0",
+    "packages": {
+      "langchain": "1.4.7",
+      "langchain-openai": "1.7.2",
+      "openai": "3.76.1",
+      "sqlalchemy": "2.0.55"
+    },
+    "python": "3.11.15",
+    "seed": 42,
+    "split": "dev",
+    "synthetic": true
+  },
+  "pairs": {
+    "both": 71,
+    "neither": 1,
+    "only_after": 0,
+    "only_before": 0
+  },
+  "review_sample": {
+    "conflict": "05-conflict",
+    "denied": "02-denied",
+    "grounded": "04-grounded",
+    "no_device": "03-no_device",
+    "no_site": "04-no_site",
+    "no_symptom": "01-no_symptom",
+    "observed": "04-observed",
+    "ready": "02-ready",
+    "reference": "05-reference",
+    "semantic": "02-semantic",
+    "ticket": "04-ticket",
+    "unknown": "03-unknown"
+  }
+}

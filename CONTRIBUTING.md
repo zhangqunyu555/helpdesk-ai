@@ -16,9 +16,11 @@ make eval
 | 命令 | 会实际做什么 |
 | --- | --- |
 | `make lint` | Ruff 检查 Python，Prettier 检查前端格式 |
-| `make browser` | 构建后运行两组 Playwright 流程，桌面与窄屏，共用真实 FastAPI 和一次性 SQLite |
+| `make browser` | 构建后运行三组 Playwright 流程，覆盖业务流转、丢响应恢复与记忆，桌面与窄屏，共用真实 FastAPI 和一次性 SQLite |
 | `make integration` | 生成随机凭据，启动回环网络的 MySQL、Redis、RabbitMQ 容器，跑全部 pytest。发现跳过的测试会失败 |
-| `make verify` | 依次执行上述检查及合成回归 |
+| `make evidence` | 在临时目录核验已发布的合成实验包，重算请求分位数、配对行为和已知用量。无需 Docker 或模型 |
+| `.venv/bin/python scripts/recheck_evidence.py --sources` | 在完整 Git 历史中复算实验包，比对记录过摘要的应用与驱动，列出没有记录或无法匹配的组 |
+| `make verify` | 依次执行代码检查、集成、浏览器、离线回归和实验记录核对 |
 | `make stack-check` | 构建实际镜像，在临时 Compose 环境进行故障和并发演练 |
 | `make stack-browser` | 在前一项基础上，增加真实服务栈的 Chrome 验证。无需先执行上一项 |
 
@@ -30,6 +32,10 @@ make eval
 .venv/bin/python scripts/evaluate.py --mode fake --split all
 .venv/bin/python scripts/retrieval_check.py
 ```
+
+## 新实验的起点
+
+先读[实验条件和运行命令](docs/evidence/README.md)。`make evidence` 只会复核已记录的内容。新测量要选新输出目录，注明版本、配置、数据集和失败条件。模型协议、真实本机推理和脚本化响应分开报告。[本机模型说明](docs/models.md)中的真实推理和压测都不在默认 CI 中执行。生产账户、外部服务和已存在的业务库不参与测试。
 
 ## 维护依赖与数据库
 

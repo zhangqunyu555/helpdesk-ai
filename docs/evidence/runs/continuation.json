@@ -1,0 +1,140 @@
+{
+  "cases": 30,
+  "groups": {
+    "first": {
+      "area_in_prompt": 0,
+      "asked": 30,
+      "calls": 30,
+      "complete": 0,
+      "device_in_prompt": 30,
+      "drafts": 0,
+      "errors": 0,
+      "p95_ms": 1457.43,
+      "planned": 30,
+      "refused_without_call": 0,
+      "sent": 30,
+      "tokens": 10892
+    },
+    "plain": {
+      "area_in_prompt": 0,
+      "asked": 30,
+      "calls": 30,
+      "complete": 0,
+      "device_in_prompt": 0,
+      "drafts": 0,
+      "errors": 0,
+      "p95_ms": 1605.41,
+      "planned": 30,
+      "refused_without_call": 0,
+      "sent": 30,
+      "tokens": 11101
+    },
+    "profile": {
+      "area_in_prompt": 30,
+      "asked": 1,
+      "calls": 30,
+      "complete": 29,
+      "device_in_prompt": 30,
+      "drafts": 29,
+      "errors": 0,
+      "p95_ms": 2010.29,
+      "planned": 30,
+      "refused_without_call": 0,
+      "sent": 30,
+      "tokens": 11607
+    },
+    "resume": {
+      "area_in_prompt": 0,
+      "asked": 0,
+      "calls": 30,
+      "complete": 30,
+      "device_in_prompt": 30,
+      "drafts": 30,
+      "errors": 0,
+      "p95_ms": 2357.94,
+      "planned": 30,
+      "refused_without_call": 0,
+      "sent": 30,
+      "tokens": 13181
+    },
+    "retype": {
+      "area_in_prompt": 0,
+      "asked": 0,
+      "calls": 30,
+      "complete": 30,
+      "device_in_prompt": 30,
+      "drafts": 30,
+      "errors": 0,
+      "p95_ms": 1974.29,
+      "planned": 30,
+      "refused_without_call": 0,
+      "sent": 30,
+      "tokens": 11456
+    },
+    "revoked": {
+      "area_in_prompt": 0,
+      "asked": 0,
+      "calls": 0,
+      "complete": 0,
+      "device_in_prompt": 0,
+      "drafts": 0,
+      "errors": 30,
+      "p95_ms": 46.56,
+      "planned": 30,
+      "refused_without_call": 30,
+      "sent": 30,
+      "tokens": 0
+    },
+    "unselected": {
+      "area_in_prompt": 0,
+      "asked": 30,
+      "calls": 30,
+      "complete": 0,
+      "device_in_prompt": 0,
+      "drafts": 0,
+      "errors": 0,
+      "p95_ms": 1866.1,
+      "planned": 30,
+      "refused_without_call": 0,
+      "sent": 30,
+      "tokens": 11065
+    }
+  },
+  "harness": {
+    "benchmarks/scenarios.py": "5704886de7f9e921fda1a2cf5a8a43fa4b0a873b98d4fab6fc360b10beb7e3a6",
+    "cluster_eval.py": "890ddceabe0c07134b03759b23fe088260aedbbaea1e4086433475777e03723f",
+    "continuation.py": "e1559e20eaec47c73bdd170a58424d6172ea0e419697e7d4efee571f0982ccf6",
+    "integration.py": "97a845ae10e9e84cf71c8840251732486afbfbe5eba9a453f35f61b6e5d40357",
+    "local_provider.py": "ca0a868f8f41cdf59bf85c3120dff88fd970367399248b074d994d2e96dad359"
+  },
+  "header_matches": {
+    "profile": 29,
+    "resume": 21,
+    "retype": 24
+  },
+  "mode": "local-model",
+  "model": "mlx/Qwen3-4B-Instruct-2507-4bit@50d4277-mlx-lm0.32.2-t0",
+  "processes": 2,
+  "proxy": {
+    "accepted": 180,
+    "active": 0,
+    "failed": 0,
+    "limited": 0,
+    "offered": 180,
+    "peak": 1
+  },
+  "revision": "2962394f76b39e295d6e458c62e413f22d04f31b",
+  "sql": {
+    "drafts": 89,
+    "live": 0,
+    "receipts": 89,
+    "tickets": 0
+  },
+  "synthetic": true,
+  "usage": {
+    "input": 62302,
+    "output": 7000,
+    "reported": 180,
+    "unreported": 0
+  }
+}

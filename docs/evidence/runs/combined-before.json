@@ -1,0 +1,428 @@
+{
+  "dispatch": {
+    "passed_with_precise_header": 0,
+    "precise_headers": 0,
+    "saved_mismatch_indices": []
+  },
+  "facts": 0,
+  "generation": {
+    "codes": {
+      "503": 20
+    },
+    "ok": 0,
+    "over_500ms": 20,
+    "p50_ms": 26491.39,
+    "p95_ms": 41915.32,
+    "p99_ms": 43742.85,
+    "sent": 20,
+    "success_p95_ms": null
+  },
+  "harness": {
+    "benchmark.py": "687c67d1c6d60ac8a4768e4d826bb8325dda713e619c333f6bb3257ecda59a21",
+    "challenge.py": "3ce1466df48d3f821f8e862cea43027d77dde9bbb933c9a740f2c0f9690512c8",
+    "cluster_eval.py": "890ddceabe0c07134b03759b23fe088260aedbbaea1e4086433475777e03723f",
+    "combined.py": "2fdc9daa50fc2ebbc3fd43926ddce08265a7a89921330b10fdea635364d163ac",
+    "field_score.py": "1d6e813d304b1f023ca4162c9d3497307ef6e15855ca87a67bedeb40014f5909",
+    "fixtures.py": "5960e29d14b6ddf4f80ed2c15c02ecbd65e0d072c1bcf0add672f0cbbebe08ea",
+    "integration.py": "97a845ae10e9e84cf71c8840251732486afbfbe5eba9a453f35f61b6e5d40357",
+    "load.py": "a877cf11b046ea7f330a6769c555c1dd619a363904e3b277ea0c27a6f74069be",
+    "local_provider.py": "2f74c9e88936569d7996b8ad857d1c6124a57cbde0f229e6a828a26abbd34a85",
+    "loopback.py": "c54d9c85f774d960a32adba6833e21a624f50ca4aa63cc74768eb18017d9e26a",
+    "resources.py": "d68c2f8b7d630c1b3b3dd6d9fb986b2673ccff5fc90c3fa628a9a394f5c62718",
+    "scenarios.py": "5704886de7f9e921fda1a2cf5a8a43fa4b0a873b98d4fab6fc360b10beb7e3a6",
+    "transfer.py": "fc75ab5e7643012d4e546f6a7cef029d846b3b95b6444412da545327773899b3",
+    "visits.py": "7a55684ee123226447621e20d5d6cb8a2fc906234278665286613286d06e0bfa"
+  },
+  "imports": {
+    "codes": {
+      "202": 10
+    },
+    "ok": 8,
+    "over_500ms": 10,
+    "p50_ms": 16180.04,
+    "p95_ms": 29806.71,
+    "p99_ms": 29806.71,
+    "sent": 10,
+    "success_p95_ms": 29806.71
+  },
+  "matched_requested_citations": 0,
+  "max_start_lag_ms": {
+    "ai": 13.168,
+    "imports": 9.602
+  },
+  "mode": "local-model",
+  "model": "mlx/Qwen3-4B-Instruct-2507-4bit@50d4277-mlx-lm0.32.2-t0",
+  "model_usage": {
+    "input": 45376,
+    "output": 4548,
+    "reported": 23,
+    "unreported": 0
+  },
+  "observer_timeout_s": 180,
+  "pending_drafts": 0,
+  "processes": 2,
+  "provider_limit": 2,
+  "proxy": {
+    "accepted": 23,
+    "active": 0,
+    "failed": 0,
+    "limited": 6,
+    "offered": 29,
+    "peak": 2
+  },
+  "rate": 10,
+  "read_back_from_peer": 0,
+  "requested_citations": 10,
+  "revision": "d6ca8018c43c60fb4c20bef03f0272a566659404",
+  "saved": 0,
+  "seconds": 300,
+  "seed_manuals": 10000,
+  "seed_tickets": 1000000,
+  "sql": {
+    "broken_links": 0,
+    "confirmed": 60,
+    "events": 180,
+    "incomplete_histories": 0,
+    "receipts": 60,
+    "resolved": 60,
+    "sources": 60,
+    "tickets": 60
+  },
+  "synthetic": true,
+  "traffic": {
+    "all": {
+      "codes": {
+        "200": 2799,
+        "201": 120,
+        "503": 58,
+        "error": 23
+      },
+      "ok": 2919,
+      "over_500ms": 2291,
+      "p50_ms": 832.45,
+      "p95_ms": 8012.96,
+      "p99_ms": 14063.04,
+      "sent": 3000,
+      "success_p95_ms": 7210.2
+    },
+    "backend_counts": {},
+    "by_route": {
+      "agent_list": {
+        "codes": {
+          "200": 300
+        },
+        "ok": 300,
+        "over_500ms": 219,
+        "p50_ms": 733.12,
+        "p95_ms": 1683.56,
+        "p99_ms": 2530.91,
+        "sent": 300,
+        "success_p95_ms": 1683.56
+      },
+      "claim": {
+        "codes": {
+          "200": 60
+        },
+        "ok": 60,
+        "over_500ms": 42,
+        "p50_ms": 832.25,
+        "p95_ms": 1769.54,
+        "p99_ms": 7078.68,
+        "sent": 60,
+        "success_p95_ms": 1769.54
+      },
+      "confirm": {
+        "codes": {
+          "201": 60
+        },
+        "ok": 60,
+        "over_500ms": 53,
+        "p50_ms": 871.3,
+        "p95_ms": 2094.22,
+        "p99_ms": 2544.04,
+        "sent": 60,
+        "success_p95_ms": 2094.22
+      },
+      "draft": {
+        "codes": {
+          "201": 60
+        },
+        "ok": 60,
+        "over_500ms": 43,
+        "p50_ms": 710.87,
+        "p95_ms": 1752.54,
+        "p99_ms": 2394.93,
+        "sent": 60,
+        "success_p95_ms": 1752.54
+      },
+      "drafts": {
+        "codes": {
+          "200": 300
+        },
+        "ok": 300,
+        "over_500ms": 212,
+        "p50_ms": 712.33,
+        "p95_ms": 1589.58,
+        "p99_ms": 2819.57,
+        "sent": 300,
+        "success_p95_ms": 1589.58
+      },
+      "history": {
+        "codes": {
+          "200": 60
+        },
+        "ok": 60,
+        "over_500ms": 40,
+        "p50_ms": 683.57,
+        "p95_ms": 1504.59,
+        "p99_ms": 1851.91,
+        "sent": 60,
+        "success_p95_ms": 1504.59
+      },
+      "old_detail": {
+        "codes": {
+          "200": 480
+        },
+        "ok": 480,
+        "over_500ms": 329,
+        "p50_ms": 697.98,
+        "p95_ms": 1693.6,
+        "p99_ms": 2515.73,
+        "sent": 480,
+        "success_p95_ms": 1693.6
+      },
+      "old_history": {
+        "codes": {
+          "200": 360
+        },
+        "ok": 360,
+        "over_500ms": 247,
+        "p50_ms": 711.59,
+        "p95_ms": 1555.3,
+        "p99_ms": 3572.11,
+        "sent": 360,
+        "success_p95_ms": 1555.3
+      },
+      "resolve": {
+        "codes": {
+          "200": 60
+        },
+        "ok": 60,
+        "over_500ms": 41,
+        "p50_ms": 854.48,
+        "p95_ms": 1775.04,
+        "p99_ms": 2306.84,
+        "sent": 60,
+        "success_p95_ms": 1775.04
+      },
+      "retry": {
+        "codes": {
+          "200": 60
+        },
+        "ok": 60,
+        "over_500ms": 41,
+        "p50_ms": 671.7,
+        "p95_ms": 1488.52,
+        "p99_ms": 6974.13,
+        "sent": 60,
+        "success_p95_ms": 1488.52
+      },
+      "search": {
+        "codes": {
+          "200": 219,
+          "503": 58,
+          "error": 23
+        },
+        "ok": 219,
+        "over_500ms": 300,
+        "p50_ms": 8012.96,
+        "p95_ms": 15004.02,
+        "p99_ms": 15017.19,
+        "sent": 300,
+        "success_p95_ms": 13610.14
+      },
+      "summary": {
+        "codes": {
+          "200": 300
+        },
+        "ok": 300,
+        "over_500ms": 286,
+        "p50_ms": 1450.22,
+        "p95_ms": 2474.06,
+        "p99_ms": 3458.77,
+        "sent": 300,
+        "success_p95_ms": 2474.06
+      },
+      "user_list": {
+        "codes": {
+          "200": 600
+        },
+        "ok": 600,
+        "over_500ms": 438,
+        "p50_ms": 746.87,
+        "p95_ms": 1713.1,
+        "p99_ms": 3738.18,
+        "sent": 600,
+        "success_p95_ms": 1713.1
+      }
+    },
+    "by_start_minute": [
+      {
+        "codes": {
+          "200": 564,
+          "201": 24,
+          "503": 8,
+          "error": 1
+        },
+        "max_ms": 15017.19,
+        "ok": 588,
+        "over_500ms": 400,
+        "p50_ms": 697.98,
+        "p95_ms": 7838.95,
+        "p99_ms": 12028.63,
+        "round": 1,
+        "sent": 597,
+        "start_s": 0,
+        "success_p95_ms": 7604.1
+      },
+      {
+        "codes": {
+          "200": 567,
+          "201": 24,
+          "503": 9,
+          "error": 2
+        },
+        "max_ms": 15020.75,
+        "ok": 591,
+        "over_500ms": 427,
+        "p50_ms": 780.37,
+        "p95_ms": 7049.29,
+        "p99_ms": 12207.73,
+        "round": 1,
+        "sent": 602,
+        "start_s": 60,
+        "success_p95_ms": 6937.71
+      },
+      {
+        "codes": {
+          "200": 541,
+          "201": 24,
+          "503": 20,
+          "error": 15
+        },
+        "max_ms": 15032.89,
+        "ok": 565,
+        "over_500ms": 554,
+        "p50_ms": 1086.98,
+        "p95_ms": 11408.4,
+        "p99_ms": 15006.47,
+        "round": 1,
+        "sent": 600,
+        "start_s": 120,
+        "success_p95_ms": 2663.63
+      },
+      {
+        "codes": {
+          "200": 558,
+          "201": 24,
+          "503": 13,
+          "error": 2
+        },
+        "max_ms": 15013.22,
+        "ok": 582,
+        "over_500ms": 473,
+        "p50_ms": 906.8,
+        "p95_ms": 8074.6,
+        "p99_ms": 14063.04,
+        "round": 1,
+        "sent": 597,
+        "start_s": 180,
+        "success_p95_ms": 7844.53
+      },
+      {
+        "codes": {
+          "200": 569,
+          "201": 24,
+          "503": 8,
+          "error": 3
+        },
+        "max_ms": 15004.21,
+        "ok": 593,
+        "over_500ms": 437,
+        "p50_ms": 747.27,
+        "p95_ms": 8243.84,
+        "p99_ms": 12275.06,
+        "round": 1,
+        "sent": 604,
+        "start_s": 240,
+        "success_p95_ms": 6657.6
+      }
+    ],
+    "capacity_skips": 0,
+    "completed_flows": 60,
+    "completion_pct": 97.3,
+    "elapsed_s": 310.848,
+    "failures": {
+      "AI_QUEUE_TIMEOUT": 58,
+      "ReadTimeout": 23
+    },
+    "flow_p95_ms": 7904.83,
+    "goodput_per_second": 9.39,
+    "intended_flows": 60,
+    "nodes": {
+      "0": {
+        "codes": {
+          "200": 1396,
+          "201": 57,
+          "503": 34,
+          "error": 13
+        },
+        "ok": 1453,
+        "over_500ms": 1143,
+        "p50_ms": 809.66,
+        "p95_ms": 8600.42,
+        "p99_ms": 14125.12,
+        "sent": 1500,
+        "success_p95_ms": 7575.85
+      },
+      "1": {
+        "codes": {
+          "200": 1403,
+          "201": 63,
+          "503": 24,
+          "error": 10
+        },
+        "ok": 1466,
+        "over_500ms": 1148,
+        "p50_ms": 852.89,
+        "p95_ms": 7745.35,
+        "p99_ms": 13864.96,
+        "sent": 1500,
+        "success_p95_ms": 6974.13
+      }
+    },
+    "not_sent": 0,
+    "paired_timings": {
+      "app_over_500ms": 0,
+      "app_p95_ms": null,
+      "app_p99_ms": null,
+      "count": 0,
+      "outside_app_p95_ms": null,
+      "slow_client_with_app_under_500ms": 0
+    },
+    "peak_inflight": 46,
+    "phases": {},
+    "planned": 3000,
+    "windows": [
+      {
+        "not_sent": 0,
+        "p95_ms": 8012.96,
+        "p95_start_lag_ms": 8.07,
+        "p99_ms": 14063.04,
+        "peak_inflight": 46,
+        "success": 2919
+      }
+    ],
+    "within_500ms": 709
+  }
+}

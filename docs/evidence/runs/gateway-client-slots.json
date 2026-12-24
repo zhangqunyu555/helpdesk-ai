@@ -1,0 +1,513 @@
+{
+  "groups": {
+    "burst": {
+      "all": {
+        "codes": {
+          "200": 144
+        },
+        "ok": 144,
+        "over_500ms": 0,
+        "p50_ms": 122.57,
+        "p95_ms": 147.51,
+        "p99_ms": 149.51,
+        "sent": 144,
+        "success_p95_ms": 147.51
+      },
+      "backend_counts": {
+        "1": 72,
+        "2": 72
+      },
+      "by_route": {
+        "search": {
+          "codes": {
+            "200": 144
+          },
+          "ok": 144,
+          "over_500ms": 0,
+          "p50_ms": 122.57,
+          "p95_ms": 147.51,
+          "p99_ms": 149.51,
+          "sent": 144,
+          "success_p95_ms": 147.51
+        }
+      },
+      "by_start_minute": [],
+      "capacity_skips": 0,
+      "completed_flows": 0,
+      "completion_pct": 100.0,
+      "elapsed_s": 0.452,
+      "failures": {},
+      "flow_p95_ms": null,
+      "goodput_per_second": null,
+      "intended_flows": 0,
+      "nodes": {
+        "0": {
+          "codes": {
+            "200": 144
+          },
+          "ok": 144,
+          "over_500ms": 0,
+          "p50_ms": 122.57,
+          "p95_ms": 147.51,
+          "p99_ms": 149.51,
+          "sent": 144,
+          "success_p95_ms": 147.51
+        }
+      },
+      "not_sent": 0,
+      "paired_timings": {
+        "app_over_500ms": 0,
+        "app_p95_ms": 126.66,
+        "app_p99_ms": 131.65,
+        "count": 144,
+        "outside_app_p95_ms": 25.4,
+        "slow_client_with_app_under_500ms": 0
+      },
+      "peak_inflight": 48,
+      "phases": {
+        "auth_end_ms": {
+          "p100_ms": 78.62,
+          "p50_ms": 51.77,
+          "p95_ms": 73.3,
+          "p99_ms": 77.6
+        },
+        "before_auth_ms": {
+          "p100_ms": 34.19,
+          "p50_ms": 14.76,
+          "p95_ms": 25.29,
+          "p99_ms": 31.78
+        },
+        "max_sql_ms": {
+          "p100_ms": 15.67,
+          "p50_ms": 2.82,
+          "p95_ms": 8.45,
+          "p99_ms": 15.53
+        },
+        "sql_ms": {
+          "p100_ms": 23.61,
+          "p50_ms": 7.9,
+          "p95_ms": 16.48,
+          "p99_ms": 22.73
+        }
+      },
+      "planned": 144,
+      "windows": [
+        {
+          "not_sent": 0,
+          "p95_ms": 138.19,
+          "p95_start_lag_ms": 6.79,
+          "p99_ms": 138.74,
+          "peak_inflight": 48,
+          "success": 48
+        },
+        {
+          "not_sent": 0,
+          "p95_ms": 146.91,
+          "p95_start_lag_ms": 7.21,
+          "p99_ms": 149.5,
+          "peak_inflight": 48,
+          "success": 48
+        },
+        {
+          "not_sent": 0,
+          "p95_ms": 148.07,
+          "p95_start_lag_ms": 7.14,
+          "p99_ms": 149.56,
+          "peak_inflight": 48,
+          "success": 48
+        }
+      ],
+      "within_500ms": 144
+    },
+    "mixed-600": {
+      "all": {
+        "codes": {
+          "200": 40795,
+          "201": 1696,
+          "error": 1
+        },
+        "ok": 42491,
+        "over_500ms": 3,
+        "p50_ms": 85.27,
+        "p95_ms": 188.82,
+        "p99_ms": 258.53,
+        "sent": 42492,
+        "success_p95_ms": 188.82
+      },
+      "backend_counts": {
+        "1": 21244,
+        "2": 21247
+      },
+      "by_route": {
+        "agent_list": {
+          "codes": {
+            "200": 4215
+          },
+          "ok": 4215,
+          "over_500ms": 0,
+          "p50_ms": 77.64,
+          "p95_ms": 159.32,
+          "p99_ms": 209.22,
+          "sent": 4215,
+          "success_p95_ms": 159.32
+        },
+        "claim": {
+          "codes": {
+            "200": 848
+          },
+          "ok": 848,
+          "over_500ms": 0,
+          "p50_ms": 106.67,
+          "p95_ms": 189.13,
+          "p99_ms": 249.59,
+          "sent": 848,
+          "success_p95_ms": 189.13
+        },
+        "confirm": {
+          "codes": {
+            "201": 848
+          },
+          "ok": 848,
+          "over_500ms": 0,
+          "p50_ms": 112.25,
+          "p95_ms": 205.68,
+          "p99_ms": 267.67,
+          "sent": 848,
+          "success_p95_ms": 205.68
+        },
+        "draft": {
+          "codes": {
+            "201": 848
+          },
+          "ok": 848,
+          "over_500ms": 0,
+          "p50_ms": 93.97,
+          "p95_ms": 176.66,
+          "p99_ms": 225.68,
+          "sent": 848,
+          "success_p95_ms": 176.66
+        },
+        "drafts": {
+          "codes": {
+            "200": 4215
+          },
+          "ok": 4215,
+          "over_500ms": 0,
+          "p50_ms": 77.8,
+          "p95_ms": 158.31,
+          "p99_ms": 203.82,
+          "sent": 4215,
+          "success_p95_ms": 158.31
+        },
+        "history": {
+          "codes": {
+            "200": 848
+          },
+          "ok": 848,
+          "over_500ms": 0,
+          "p50_ms": 81.14,
+          "p95_ms": 160.92,
+          "p99_ms": 204.84,
+          "sent": 848,
+          "success_p95_ms": 160.92
+        },
+        "old_detail": {
+          "codes": {
+            "200": 6792
+          },
+          "ok": 6792,
+          "over_500ms": 0,
+          "p50_ms": 77.02,
+          "p95_ms": 157.65,
+          "p99_ms": 209.9,
+          "sent": 6792,
+          "success_p95_ms": 157.65
+        },
+        "old_history": {
+          "codes": {
+            "200": 5087,
+            "error": 1
+          },
+          "ok": 5087,
+          "over_500ms": 0,
+          "p50_ms": 80.73,
+          "p95_ms": 158.27,
+          "p99_ms": 211.39,
+          "sent": 5088,
+          "success_p95_ms": 158.27
+        },
+        "resolve": {
+          "codes": {
+            "200": 848
+          },
+          "ok": 848,
+          "over_500ms": 0,
+          "p50_ms": 105.05,
+          "p95_ms": 195.22,
+          "p99_ms": 260.48,
+          "sent": 848,
+          "success_p95_ms": 195.22
+        },
+        "retry": {
+          "codes": {
+            "200": 848
+          },
+          "ok": 848,
+          "over_500ms": 0,
+          "p50_ms": 88.45,
+          "p95_ms": 169.36,
+          "p99_ms": 210.68,
+          "sent": 848,
+          "success_p95_ms": 169.36
+        },
+        "search": {
+          "codes": {
+            "200": 4264
+          },
+          "ok": 4264,
+          "over_500ms": 3,
+          "p50_ms": 158.93,
+          "p95_ms": 275.75,
+          "p99_ms": 340.54,
+          "sent": 4264,
+          "success_p95_ms": 275.75
+        },
+        "summary": {
+          "codes": {
+            "200": 4259
+          },
+          "ok": 4259,
+          "over_500ms": 0,
+          "p50_ms": 77.09,
+          "p95_ms": 153.64,
+          "p99_ms": 204.45,
+          "sent": 4259,
+          "success_p95_ms": 153.64
+        },
+        "user_list": {
+          "codes": {
+            "200": 8571
+          },
+          "ok": 8571,
+          "over_500ms": 0,
+          "p50_ms": 79.52,
+          "p95_ms": 159.53,
+          "p99_ms": 211.2,
+          "sent": 8571,
+          "success_p95_ms": 159.53
+        }
+      },
+      "by_start_minute": [],
+      "capacity_skips": 11508,
+      "completed_flows": 848,
+      "completion_pct": 78.687,
+      "elapsed_s": 90.301,
+      "failures": {
+        "RemoteProtocolError": 1
+      },
+      "flow_p95_ms": 865.9,
+      "goodput_per_second": 470.55,
+      "intended_flows": 1080,
+      "nodes": {
+        "0": {
+          "codes": {
+            "200": 40795,
+            "201": 1696,
+            "error": 1
+          },
+          "ok": 42491,
+          "over_500ms": 3,
+          "p50_ms": 85.27,
+          "p95_ms": 188.82,
+          "p99_ms": 258.53,
+          "sent": 42492,
+          "success_p95_ms": 188.82
+        }
+      },
+      "not_sent": 11508,
+      "paired_timings": {
+        "app_over_500ms": 1,
+        "app_p95_ms": 174.83,
+        "app_p99_ms": 242.09,
+        "count": 42491,
+        "outside_app_p95_ms": 21.04,
+        "slow_client_with_app_under_500ms": 2
+      },
+      "peak_inflight": 48,
+      "phases": {
+        "auth_end_ms": {
+          "p100_ms": 333.95,
+          "p50_ms": 26.24,
+          "p95_ms": 79.27,
+          "p99_ms": 109.74
+        },
+        "before_auth_ms": {
+          "p100_ms": 200.32,
+          "p50_ms": 6.54,
+          "p95_ms": 23.12,
+          "p99_ms": 36.27
+        },
+        "max_sql_ms": {
+          "p100_ms": 135.96,
+          "p50_ms": 5.6,
+          "p95_ms": 13.66,
+          "p99_ms": 21.54
+        },
+        "sql_ms": {
+          "p100_ms": 157.58,
+          "p50_ms": 11.39,
+          "p95_ms": 29.94,
+          "p99_ms": 46.11
+        }
+      },
+      "planned": 54000,
+      "resources": {
+        "api-1": {
+          "first_mib": 195.4,
+          "last_mib": 233.3,
+          "max_cpu_pct": 152.52,
+          "max_mib": 233.3,
+          "max_pids": 43,
+          "median_cpu_pct": 144.71,
+          "samples": 3
+        },
+        "api-2": {
+          "first_mib": 185.2,
+          "last_mib": 230.4,
+          "max_cpu_pct": 146.44,
+          "max_mib": 230.4,
+          "max_pids": 46,
+          "median_cpu_pct": 140.88,
+          "samples": 3
+        },
+        "db-1": {
+          "first_mib": 694.5,
+          "last_mib": 699.2,
+          "max_cpu_pct": 74.58,
+          "max_mib": 699.2,
+          "max_pids": 66,
+          "median_cpu_pct": 71.84,
+          "samples": 3
+        },
+        "gateway-1": {
+          "first_mib": 17.77,
+          "last_mib": 17.51,
+          "max_cpu_pct": 7.49,
+          "max_mib": 17.77,
+          "max_pids": 11,
+          "median_cpu_pct": 7.4,
+          "samples": 3
+        },
+        "rabbit-1": {
+          "first_mib": 102.7,
+          "last_mib": 103.3,
+          "max_cpu_pct": 89.89,
+          "max_mib": 103.3,
+          "max_pids": 41,
+          "median_cpu_pct": 81.71,
+          "samples": 3
+        },
+        "redis-1": {
+          "first_mib": 11.39,
+          "last_mib": 10.75,
+          "max_cpu_pct": 2.25,
+          "max_mib": 11.39,
+          "max_pids": 7,
+          "median_cpu_pct": 0.36,
+          "samples": 3
+        },
+        "worker-1": {
+          "first_mib": 58.04,
+          "last_mib": 58.52,
+          "max_cpu_pct": 0.8,
+          "max_mib": 58.53,
+          "max_pids": 2,
+          "median_cpu_pct": 0.2,
+          "samples": 3
+        }
+      },
+      "windows": [
+        {
+          "not_sent": 2952,
+          "p95_ms": 171.69,
+          "p95_start_lag_ms": 0.71,
+          "p99_ms": 231.73,
+          "peak_inflight": 48,
+          "success": 15048
+        },
+        {
+          "not_sent": 3824,
+          "p95_ms": 194.43,
+          "p95_start_lag_ms": 0.79,
+          "p99_ms": 268.43,
+          "peak_inflight": 48,
+          "success": 14176
+        },
+        {
+          "not_sent": 4732,
+          "p95_ms": 200.88,
+          "p95_start_lag_ms": 0.78,
+          "p99_ms": 267.82,
+          "peak_inflight": 48,
+          "success": 13267
+        }
+      ],
+      "within_500ms": 42488
+    }
+  },
+  "manifest": {
+    "application_files_sha256": "7ea5ab63e76504ba4a782ae780b0d42604b5994238ad7ad4d7390a4ed96280c5",
+    "client_httpx": "0.28.1",
+    "client_idle_seconds": 2.0,
+    "client_pool": "slots",
+    "client_python": "3.11.15",
+    "docker": "29.7.2 aarch64 cpus=10 memory=8319504384",
+    "gateway": true,
+    "harness_sha256": "85e35ee30e878a47dbb115759cb28c53faad0c9f9de4d6142dbd5c46f5737055",
+    "ingress_files": {
+      "compose.ha.yaml": "9c5867479fbbe8b787c99f12310670bfb1ece760888314c7a2a17a2fbf0afa60",
+      "deploy/haproxy.cfg": "89991aa2f820f9aefdd26754260f113bcc85600bcc7b943552ba51a3c22b9770"
+    },
+    "manual_keys": true,
+    "manuals": 10000,
+    "model": "off",
+    "rates": [
+      600
+    ],
+    "repeat": 3,
+    "replicas": 2,
+    "revision": "f3157b20de10476378593408ced2c7d9d41a9159",
+    "sample_resources": true,
+    "scale": "large",
+    "seed": 42,
+    "started": "2026-12-24T15:25:31.572572+00:00",
+    "tickets": 1000000,
+    "window_seconds": 30
+  },
+  "raw_sha256": {
+    "burst-1": "0385a1e693a71a882d512afdf229e4695af4757810bdd4896d5f5c9b055a7a08",
+    "burst-2": "664b6a8002c2f30584475ad49be30dabdbe121e54bc17b77e5bf23dd1e69ed8d",
+    "burst-3": "ce58b66428a4d521c154933fb741e2d4b96ec33eb07e6ce5d9ebe514e3ef307c",
+    "mixed-600-1": "ae01b1d4642bb553532d7fabe6ea1c4a9ab236a8023840f1d424cb2341d7268a",
+    "mixed-600-2": "56ebf463ace0d85c8c6172ab03f11348cb21e79f8e5b97950b4ab9a3eb38c98d",
+    "mixed-600-3": "45efe30ef0ad99101c91eaba9cf90127882377f7db143a381aef23b9a1382213"
+  },
+  "saves": {
+    "acknowledged": 848,
+    "drafts": 848,
+    "editable": 0,
+    "receipts": 848,
+    "saved_without_success": 0,
+    "started": 848
+  },
+  "sql": {
+    "broken_links": 0,
+    "confirmed": 848,
+    "events": 2544,
+    "incomplete_histories": 0,
+    "receipts": 848,
+    "resolved": 848,
+    "sources": 848,
+    "tickets": 848
+  }
+}
