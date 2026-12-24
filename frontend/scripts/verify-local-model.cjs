@@ -141,6 +141,8 @@ run(
     assert(second.memory.resumed && !second.memory.context_revision);
     for (const word of ["A100", "无法联网", "二楼会议室"])
       assert(second.draft?.description.includes(word));
+    const header = second.draft.description.split("\n", 1)[0];
+    assert.equal(header, "设备 A100 · 地点 二楼会议室");
     assert.equal(second.citations[0]?.source_id, "alpha-network");
     assert(second.citations[0].quote.includes("网络指示灯"));
     await waitText(phone, "已接续上次报修");
@@ -152,7 +154,16 @@ run(
     );
     await shot(phone, "model-citation");
 
-    await button(phone, "确认创建工单").click();
+    const [confirmation] = await Promise.all([
+      phone.waitForResponse(
+        (r) => r.url() === url + "drafts/" + second.draft.id + "/confirm",
+      ),
+      button(phone, "确认创建工单").click(),
+    ]);
+    assert.equal(confirmation.status(), 201);
+    const submitted = await confirmation.json();
+    assert.equal(submitted.source_draft_id, second.draft.id);
+    assert.equal(submitted.description, second.draft.description);
     await waitText(phone, "已创建工单");
     assert.equal(confirms, 1);
     const staff = await login(1360, "处理人 A");
@@ -171,7 +182,20 @@ run(
       .locator(".memory-panel article")
       .filter({ hasText: note })
       .waitFor();
-    await button(pc, "打开历史工单").click();
+    const [timeline] = await Promise.all([
+      pc.waitForResponse(
+        (r) => r.url() === url + "tickets/" + submitted.id + "/timeline",
+      ),
+      button(pc, "打开历史工单").click(),
+    ]);
+    assert.equal(timeline.status(), 200);
+    const { ticket, events } = await timeline.json();
+    assert.equal(ticket.id, submitted.id);
+    assert.equal(ticket.source_draft_id, second.draft.id);
+    assert.equal(ticket.description, second.draft.description);
+    assert.equal(ticket.status, "resolved");
+    assert.equal(events.length, 3);
+    assert.equal(events.at(-1).note, note);
     await button(pc, "重新打开工单").waitFor();
     assert.deepEqual(frontendErrors, []);
     console.log(
@@ -179,6 +203,11 @@ run(
         steps,
         ...(encoder ? { searches, reference } : {}),
         confirms,
+        dispatch: {
+          header,
+          events: events.length,
+          unchanged: ticket.description === second.draft.description,
+        },
         resolved: true,
         history: true,
         frontendErrors,
