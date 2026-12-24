@@ -3,6 +3,7 @@
 import argparse
 import asyncio
 import json
+import re
 import sys
 import tempfile
 from pathlib import Path
@@ -25,14 +26,21 @@ CASES = ("v01-notes", "v04-notes", "v05-notes", "v04-mixed")
 
 def observe(case, response):
     draft = response.get("draft")
+    header = draft["description"].split("\n", 1)[0] if draft else ""
     expected = f"设备 {case['device']} · 地点 {case['site']}"
+    parts = re.fullmatch(r"设备 (?P<device>.+) · 地点 (?P<site>.+)", header)
+    fields = None
+    if parts:
+        fields = {
+            k: v if v in case["message"] else "[nonliteral]"
+            for k, v in parts.groupdict().items()
+        }
     checks = assess(case, response)
     return {
         "saved": bool(draft),
         "contains_facts": checks["incident_facts"],
-        "roles_match": bool(
-            draft and draft["description"].split("\n", 1)[0] == expected
-        ),
+        "roles_match": header == expected,
+        "fields": fields,
         "requested_evidence": checks.get("grounded"),
         "questions": len(response["blocking_issues"]),
     }

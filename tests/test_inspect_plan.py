@@ -57,3 +57,29 @@ def test_followup_measures_header_roles_separately_from_the_incident_text():
     assert observe(case, response)["roles_match"]
     response["draft"] = None
     assert not observe(case, response)["roles_match"]
+
+
+def test_followup_header_is_checked_as_literal_evidence_and_never_logs_free_text():
+    from scripts.inspect_resume import observe
+
+    case = examples()["v05-notes"]
+    item = {
+        "title": "F899 · 权限不足",
+        "description": "设备 F899 · 地点 南门/F899\n\n报修人原文\n" + case["message"],
+    }
+    result = {
+        "answer": "请核对",
+        "draft": item,
+        "blocking_issues": [],
+        "citations": [],
+        "trace": [],
+    }
+    assert observe(case, result)["fields"] == {"device": "F899", "site": "南门/F899"}
+    item["description"] = (
+        "设备 F899 · 地点 unrelated-model-data\n\n报修人原文\n" + case["message"]
+    )
+    record = observe(case, result)
+    assert record["fields"]["site"] == "[nonliteral]"
+    assert "unrelated-model-data" not in json.dumps(record)
+    item["description"] = "unrelated-model-data"
+    assert observe(case, result)["fields"] is None
