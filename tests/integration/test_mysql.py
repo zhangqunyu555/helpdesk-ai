@@ -1,0 +1,153 @@
+"""Opt-in real MySQL checks. MYSQL_TEST_URL must point to a dedicated *_test DB."""
+
+import os
+from concurrent.futures import ThreadPoolExecutor
+from threading import Barrier
+
+import pytest
+from sqlalchemy import select
+from sqlalchemy.engine import make_url
+
+from helpdesk.jobs import drain_local
+from helpdesk.store import DomainError, Store, users
+
+
+@pytest.fixture
+def mysql_domain():
+    url = os.environ.get("MYSQL_TEST_URL")
+    if not url:
+        pytest.skip("MYSQL_TEST_URL not set; MySQL behavior is not verified")
+    parsed = make_url(url)
+    if parsed.get_backend_name() != "mysql" or not parsed.database.endswith("_test"):
+        pytest.fail("MYSQL_TEST_URL must use a dedicated MySQL *_test database")
+    store = Store(url)
+    store.seed_demo("mysql-test-password")
+    with store.engine.connect() as connection:
+        ids = {
+            row.username: row.id
+            for row in connection.execute(select(users.c.username, users.c.id))
+        }
+    yield store, ids
+    store.engine.dispose()
+
+
+def test_mysql_independent_transactions_confirm_once(mysql_domain):
+    store, ids = mysql_domain
+    draft = store.create_draft(ids["alpha-user"], "MySQL 并发", "真实行锁测试")
+    barrier = Barrier(6)
+
+    def confirm(index):
+        barrier.wait(timeout=15)
+        return store.confirm_draft(
+            ids["alpha-user"], draft["id"], 1, f"{draft['id']}-{index}"
+        )
+
+    with ThreadPoolExecutor(max_workers=6) as executor:
+        results = list(executor.map(confirm, range(6)))
+    assert sum(created for _, created in results) == 1
+    assert len({ticket["id"] for ticket, _ in results}) == 1
+    with pytest.raises(DomainError, match="TICKET_NOT_FOUND"):
+        store.get_ticket(ids["beta-agent"], results[0][0]["id"])
+
+
+def test_mysql_jobs_and_publication(mysql_domain):
+    store, ids = mysql_domain
+    job = store.submit_document(ids["alpha-agent"], "MySQL 文档", "真实事务发布")
+    drain_local(store, 100)
+    assert store.get_job(ids["alpha-agent"], job["id"])["status"] == "completed"
+    assert any(
+        doc["id"] == job["doc_id"] for doc in store.list_documents(ids["alpha-user"])
+    )
+
+
+def test_mysql_same_key_parallel_and_lost_response_retry(mysql_domain):
+    store, ids = mysql_domain
+    uid = ids["alpha-user"]
+    draft = store.create_draft(uid, "同键重试", "响应丢失与并发")
+    barrier = Barrier(6)
+    key = f"same-{draft['id']}"
+
+    def confirm(_):
+        barrier.wait(timeout=15)
+        return store.confirm_draft(uid, draft["id"], 1, key)
+
+    with ThreadPoolExecutor(max_workers=6) as executor:
+        results = list(executor.map(confirm, range(6)))
+    assert sum(created for _, created in results) == 1
+    assert len({ticket["id"] for ticket, _ in results}) == 1
+    # The first committed response was not received by the client: retry reads
+    # the business receipt and checks current authorization, without another write.
+    retried, created = store.confirm_draft(uid, draft["id"], 1, key)
+    assert created is False and retried["id"] == results[0][0]["id"]
+
+
+def test_mysql_two_sessions_edit_same_version(mysql_domain):
+    store, ids = mysql_domain
+    uid = ids["alpha-user"]
+    draft = store.create_draft(uid, "两个编辑窗口", "相同用户两会话")
+    barrier = Barrier(2)
+
+    def edit(index):
+        barrier.wait(timeout=15)
+        try:
+            return store.update_draft(uid, draft["id"], f"编辑 {index}", "内容", 1)
+        except DomainError as error:
+            return error.code
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        results = list(executor.map(edit, range(2)))
+    assert sum(isinstance(result, dict) for result in results) == 1
+    assert results.count("VERSION_CONFLICT") == 1
+    assert store.get_draft(uid, draft["id"])["version"] == 2
+
+
+def test_mysql_modify_and_confirm_compete_on_locked_state(mysql_domain):
+    store, ids = mysql_domain
+    uid = ids["alpha-user"]
+    draft = store.create_draft(uid, "原始标题", "原始描述")
+    barrier = Barrier(2)
+
+    def compete(operation):
+        barrier.wait(timeout=15)
+        try:
+            if operation == "edit":
+                return operation, store.update_draft(
+                    uid, draft["id"], "新版标题", "内容", 1
+                )
+            return operation, store.confirm_draft(
+                uid, draft["id"], 1, f"race-{draft['id']}"
+            )
+        except DomainError as error:
+            return operation, error.code
+
+    with ThreadPoolExecutor(max_workers=2) as executor:
+        results = dict(executor.map(compete, ("edit", "confirm")))
+    final = store.get_draft(uid, draft["id"])
+    if final["status"] == "confirmed":
+        assert results["edit"] == "DRAFT_ALREADY_CONFIRMED"
+        ticket, created = results["confirm"]
+        assert created and ticket["title"] == "原始标题"
+        assert final["confirmed_version"] == 1
+    else:
+        assert results["confirm"] == "VERSION_CONFLICT"
+        assert final["title"] == "新版标题" and final["version"] == 2
+        assert final["ticket_id"] is None
+
+
+def test_real_draft_page_and_scope_change(mysql_domain):
+    from sqlalchemy import text
+
+    from helpdesk.store import drafts
+    store, ids = mysql_domain
+    u = ids["beta-user"]
+    scope = ("beta", "requester")
+    d = store.create_draft(u, "初稿", "离线测试")
+    with pytest.raises(DomainError, match="AI_SCOPE_CHANGED"):
+        store.update_draft(u, d["id"], "过时", "不可写入", 1, expected_scope=("alpha","requester"))
+    with store.engine.connect() as c:
+        assert c.scalar(select(drafts.c.version).where(drafts.c.id == d["id"])) == 1
+        assert c.execute(text("SHOW INDEX FROM drafts WHERE Key_name='ix_drafts_owner_updated'")).first()
+    edited=store.update_draft(u,d["id"],"补充","版本推进",1,expected_scope=scope)
+    item=store.page_drafts(u,limit=1)["items"][0]
+    assert edited["version"]==2 and item["id"] == d["id"] and "description" not in item
+    assert all(row["id"] != d["id"] for row in store.page_drafts(ids["beta-agent"])["items"])

@@ -1,0 +1,874 @@
+"""Short SQL transactions for identities, scoped data and reliable ticket creation."""
+
+import base64
+import hashlib
+import json
+from contextlib import contextmanager
+from datetime import UTC, datetime
+from uuid import uuid4
+
+from pwdlib import PasswordHash
+from sqlalchemy import (
+    Boolean,
+    Column,
+    Float,
+    ForeignKey,
+    Index,
+    Integer,
+    MetaData,
+    String,
+    Table,
+    Text,
+    and_,
+    create_engine,
+    event,
+    insert,
+    inspect,
+    or_,
+    select,
+    update,
+)
+from sqlalchemy.exc import IntegrityError
+from sqlalchemy.orm import Session
+from sqlalchemy.pool import StaticPool
+
+
+class DomainError(Exception):
+    def __init__(self, status_code: int, code: str):
+        self.status_code = status_code
+        self.code = code
+        super().__init__(code)
+
+
+metadata = MetaData()
+users = Table(
+    "users",
+    metadata,
+    Column("id", String(32), primary_key=True),
+    Column("username", String(80), nullable=False, unique=True),
+    Column("password_hash", String(255), nullable=False),
+    Column("team_id", String(32), nullable=False),
+    Column("role", String(16), nullable=False),
+)
+drafts = Table(
+    "drafts",
+    metadata,
+    Column("id", String(32), primary_key=True),
+    Column("owner_id", String(32), ForeignKey("users.id"), nullable=False),
+    Column("team_id", String(32), nullable=False),
+    Column("title", String(200), nullable=False),
+    Column("description", Text, nullable=False),
+    Column("version", Integer, nullable=False),
+    Column("status", String(16), nullable=False),
+    Column("ticket_id", String(32)),
+    Column("confirmed_version", Integer),
+    Column("updated_at", String(40), nullable=False, server_default=""),
+)
+Index("ix_drafts_owner_updated", drafts.c.team_id, drafts.c.owner_id, drafts.c.updated_at, drafts.c.id)
+tickets = Table(
+    "tickets",
+    metadata,
+    Column("id", String(32), primary_key=True),
+    Column("team_id", String(32), nullable=False, index=True),
+    Column("requester_id", String(32), ForeignKey("users.id"), nullable=False),
+    Column("title", String(200), nullable=False),
+    Column("description", Text, nullable=False),
+    Column("status", String(16), nullable=False),
+    Column("version", Integer, nullable=False),
+    Column("source_draft_id", String(32), ForeignKey("drafts.id"), unique=True),
+    Column("created_at", String(40), nullable=False),
+)
+receipts = Table(
+    "receipts",
+    metadata,
+    Column("user_id", String(32), ForeignKey("users.id"), primary_key=True),
+    Column(
+        "key",
+        String(128).with_variant(String(128, collation="utf8mb4_bin"), "mysql"),
+        primary_key=True,
+    ),
+    Column("fingerprint", String(64), nullable=False),
+    Column("ticket_id", String(32), ForeignKey("tickets.id"), nullable=False),
+)
+documents = Table(
+    "documents",
+    metadata,
+    Column("id", String(64), primary_key=True),
+    Column("version", Integer, primary_key=True),
+    Column("title", String(200), nullable=False),
+    Column("text", Text, nullable=False),
+    Column("team_id", String(32)),
+    Column("is_current", Boolean, nullable=False),
+)
+
+
+# Both pagination filters match a leftmost index prefix; id breaks timestamp ties.
+Index("ix_tickets_team_created", tickets.c.team_id, tickets.c.created_at, tickets.c.id)
+Index(
+    "ix_tickets_owner_created",
+    tickets.c.team_id,
+    tickets.c.requester_id,
+    tickets.c.created_at,
+    tickets.c.id,
+)
+Index(
+    "ix_tickets_team_status_created",
+    tickets.c.team_id,
+    tickets.c.status,
+    tickets.c.created_at,
+    tickets.c.id,
+)
+Index(
+    "ix_tickets_owner_status_created",
+    tickets.c.team_id,
+    tickets.c.requester_id,
+    tickets.c.status,
+    tickets.c.created_at,
+    tickets.c.id,
+)
+
+document_heads = Table(
+    "document_heads",
+    metadata,
+    Column("id", String(64), primary_key=True),
+    Column("team_id", String(32), nullable=False),
+    Column("latest_submitted", Integer, nullable=False),
+)
+jobs = Table(
+    "document_jobs",
+    metadata,
+    Column("id", String(32), primary_key=True),
+    Column("team_id", String(32), nullable=False),
+    Column("submitted_by", String(32), ForeignKey("users.id"), nullable=False),
+    Column("doc_id", String(64), ForeignKey("document_heads.id"), nullable=False),
+    Column("doc_version", Integer, nullable=False),
+    Column("title", String(200), nullable=False),
+    Column("text", Text, nullable=False),
+    Column("status", String(20), nullable=False),
+    Column("attempts", Integer, nullable=False, default=0),
+    Column("error_code", String(64)),
+    Column("created_at", String(40), nullable=False),
+    Column("updated_at", String(40), nullable=False),
+)
+Index("ix_jobs_team_created", jobs.c.team_id, jobs.c.created_at, jobs.c.id)
+outbox = Table(
+    "outbox",
+    metadata,
+    Column("id", String(32), ForeignKey("document_jobs.id"), primary_key=True),
+    Column("generation", Integer, nullable=False),
+    Column("published_at", String(40)),
+    Column("available_at", Float, nullable=False),
+)
+Index("ix_outbox_pending", outbox.c.published_at, outbox.c.available_at)
+
+
+class Store:
+    def __init__(self, database_url: str):
+        options = {"pool_pre_ping": True}
+        if database_url.startswith("sqlite"):
+            options["connect_args"] = {"check_same_thread": False, "timeout": 30}
+            if database_url in ("sqlite://", "sqlite:///:memory:"):
+                options["poolclass"] = StaticPool
+        elif database_url.startswith("mysql"):
+            # Read results committed while waiting for another transaction's lock.
+            options["isolation_level"] = "READ COMMITTED"
+        self.engine = create_engine(database_url, **options)
+        if self.engine.dialect.name == "sqlite":
+
+            @event.listens_for(self.engine, "connect")
+            def configure_sqlite(connection, _):
+                connection.execute("PRAGMA foreign_keys=ON")
+
+        metadata.create_all(self.engine)
+        if "updated_at" not in {c["name"] for c in inspect(self.engine).get_columns("drafts")}:
+            # Older standalone demos used create_all without an Alembic version.
+            # Add only the missing column. Never assign a made-up date to old records.
+            with self.engine.begin() as connection:
+                connection.exec_driver_sql(
+                    "ALTER TABLE drafts ADD COLUMN updated_at VARCHAR(40) NOT NULL DEFAULT ''"
+                )
+        for index in drafts.indexes:
+            index.create(self.engine, checkfirst=True)
+        # v0.1 databases already have tickets: create_all does not add new indexes.
+        for index in tickets.indexes:
+            index.create(self.engine, checkfirst=True)
+        self.password_hash = PasswordHash.recommended()
+
+    @contextmanager
+    def _write(self):
+        with Session(self.engine) as session, session.begin():
+            if self.engine.dialect.name == "sqlite":
+                # Database-level serialization also works across processes.
+                session.connection().exec_driver_sql("BEGIN IMMEDIATE")
+            yield session
+
+    @staticmethod
+    def _user(session, user_id, *, expected_scope=None):
+        query = select(users).where(users.c.id == user_id)
+        if expected_scope is not None:
+            # A role change must serialize with the final short AI write.
+            query = query.with_for_update()
+        row = session.execute(query).mappings().first()
+        if row is None:
+            raise DomainError(401, "UNAUTHENTICATED")
+        if expected_scope is not None and (row["team_id"], row["role"]) != expected_scope:
+            raise DomainError(403, "AI_SCOPE_CHANGED")
+        return {key: row[key] for key in ("id", "username", "team_id", "role")}
+
+    @staticmethod
+    def _content(title, description):
+        if not isinstance(title, str) or not isinstance(description, str):
+            raise DomainError(422, "INVALID_CONTENT")
+        title, description = title.strip(), description.strip()
+        if not title or len(title) > 120 or not description or len(description) > 8000:
+            raise DomainError(422, "INVALID_CONTENT")
+        return title, description
+
+    @staticmethod
+    def _version(version):
+        if type(version) is not int or version < 1:
+            raise DomainError(422, "INVALID_VERSION")
+
+    @staticmethod
+    def _fingerprint(key, payload):
+        if not isinstance(key, str) or not key.strip() or len(key) > 128:
+            raise DomainError(422, "INVALID_IDEMPOTENCY_KEY")
+        return hashlib.sha256(
+            json.dumps(payload, sort_keys=True, ensure_ascii=False).encode()
+        ).hexdigest()
+
+    @staticmethod
+    def _ticket_filter(user):
+        scope = tickets.c.team_id == user["team_id"]
+        if user["role"] != "agent":
+            scope &= tickets.c.requester_id == user["id"]
+        return scope
+
+    def _ticket(self, session, user, ticket_id):
+        row = (
+            session.execute(
+                select(tickets).where(
+                    tickets.c.id == ticket_id, self._ticket_filter(user)
+                )
+            )
+            .mappings()
+            .first()
+        )
+        if row is None:
+            raise DomainError(404, "TICKET_NOT_FOUND")
+        return dict(row)
+
+    @staticmethod
+    def _draft(session, user, draft_id, lock=False):
+        query = select(drafts).where(
+            drafts.c.id == draft_id,
+            drafts.c.owner_id == user["id"],
+            drafts.c.team_id == user["team_id"],
+        )
+        if lock:
+            query = query.with_for_update()
+        row = session.execute(query).mappings().first()
+        if row is None:
+            raise DomainError(404, "DRAFT_NOT_FOUND")
+        return dict(row)
+
+    def _replay(self, session, user, key, fingerprint):
+        receipt = (
+            session.execute(
+                select(receipts).where(
+                    receipts.c.user_id == user["id"], receipts.c.key == key
+                )
+            )
+            .mappings()
+            .first()
+        )
+        if receipt is None:
+            return None
+        if receipt["fingerprint"] != fingerprint:
+            raise DomainError(409, "IDEMPOTENCY_KEY_REUSED")
+        # A receipt never replaces current authorization checks.
+        return self._ticket(session, user, receipt["ticket_id"])
+
+    def _recover_receipt(self, user_id, key, fingerprint, error):
+        # A concurrent transaction may have won the unique receipt insertion.
+        with Session(self.engine) as session:
+            user = self._user(session, user_id)
+            ticket = self._replay(session, user, key, fingerprint)
+            if ticket is not None:
+                return ticket, False
+        raise error
+
+    @staticmethod
+    def _new_ticket(user, title, description, draft_id=None):
+        return {
+            "id": uuid4().hex,
+            "team_id": user["team_id"],
+            "requester_id": user["id"],
+            "title": title,
+            "description": description,
+            "status": "open",
+            "version": 1,
+            "source_draft_id": draft_id,
+            "created_at": datetime.now(UTC).isoformat(),
+        }
+
+    def seed_demo(self, password: str):
+        if not isinstance(password, str) or len(password) < 8:
+            raise DomainError(422, "DEMO_PASSWORD_TOO_SHORT")
+        accounts = [
+            ("alpha-user", "alpha", "requester"),
+            ("alpha-peer", "alpha", "requester"),
+            ("alpha-agent", "alpha", "agent"),
+            ("beta-user", "beta", "requester"),
+            ("beta-agent", "beta", "agent"),
+        ]
+        samples = [
+            (
+                "public-safety",
+                "设备安全检查（合成资料）",
+                None,
+                (
+                    "# 设备安全检查\n出现冒烟、焦味、漏电或电池鼓包时，立即停止使用，"
+                    "在安全条件下断电并联系处理人员。不要自行拆机。记录设备编号、"
+                    "故障现象、发生时间和已尝试操作。"
+                ),
+            ),
+            (
+                "alpha-network",
+                "Alpha 团队网络排查（合成资料）",
+                "alpha",
+                (
+                    "# Alpha 设备网络\n适用型号 A100。无法联网时先检查网络指示灯，"
+                    "记录错误码，确认连接的是 Alpha-Lab 网络。可以重启设备一次。"
+                    "仍失败则提交工单，附设备编号、发生时间及错误码；不要恢复出厂设置。"
+                ),
+            ),
+            (
+                "beta-printer",
+                "Beta 团队打印设备（合成资料）",
+                "beta",
+                (
+                    "# Beta 打印设备\n适用型号 B200。卡纸时先暂停打印并断电，"
+                    "按面板指示打开维护盖，小心取出松动纸张；不要强拉卡住的部件。"
+                    "记录设备编号与错误码，仍异常则联系 Beta 处理人员。"
+                ),
+            ),
+        ]
+        with self._write() as session:
+            password_hash = None
+            for username, team_id, role in accounts:
+                exists = session.scalar(
+                    select(users.c.id).where(users.c.username == username)
+                )
+                if exists is None:
+                    if password_hash is None:
+                        password_hash = self.password_hash.hash(password)
+                    session.execute(
+                        insert(users).values(
+                            id=uuid4().hex,
+                            username=username,
+                            team_id=team_id,
+                            role=role,
+                            password_hash=password_hash,
+                        )
+                    )
+            for document_id, title, team_id, text in samples:
+                exists = session.scalar(
+                    select(documents.c.id).where(documents.c.id == document_id)
+                )
+                if exists is None:
+                    session.execute(
+                        insert(documents).values(
+                            id=document_id,
+                            title=title,
+                            text=text,
+                            team_id=team_id,
+                            version=1,
+                            is_current=True,
+                        )
+                    )
+
+    def authenticate(self, username, password):
+        with Session(self.engine) as session:
+            row = (
+                session.execute(select(users).where(users.c.username == username))
+                .mappings()
+                .first()
+            )
+            if row is None or not self.password_hash.verify(
+                password, row["password_hash"]
+            ):
+                return None
+            return {key: row[key] for key in ("id", "username", "team_id", "role")}
+
+    def get_user(self, user_id):
+        with Session(self.engine) as session:
+            try:
+                return self._user(session, user_id)
+            except DomainError:
+                return None
+
+    def list_tickets(self, uid):
+        with Session(self.engine) as session:
+            user = self._user(session, uid)
+            return [
+                dict(row)
+                for row in session.execute(
+                    select(tickets)
+                    .where(self._ticket_filter(user))
+                    .order_by(tickets.c.created_at.desc(), tickets.c.id)
+                ).mappings()
+            ]
+
+    def get_ticket(self, uid, tid):
+        with Session(self.engine) as session:
+            return self._ticket(session, self._user(session, uid), tid)
+
+    def create_ticket(self, uid, title, description, key):
+        title, description = self._content(title, description)
+        fingerprint = self._fingerprint(
+            key,
+            {
+                "operation": "create_ticket",
+                "title": title,
+                "description": description,
+            },
+        )
+        try:
+            with self._write() as session:
+                user = self._user(session, uid)
+                existing = self._replay(session, user, key, fingerprint)
+                if existing is not None:
+                    return existing, False
+                ticket = self._new_ticket(user, title, description)
+                session.execute(insert(tickets).values(**ticket))
+                session.execute(
+                    insert(receipts).values(
+                        user_id=uid,
+                        key=key,
+                        fingerprint=fingerprint,
+                        ticket_id=ticket["id"],
+                    )
+                )
+                return ticket, True
+        except IntegrityError as error:
+            return self._recover_receipt(uid, key, fingerprint, error)
+
+    def update_ticket(self, uid, tid, status, expected_version):
+        self._version(expected_version)
+        if status not in ("open", "in_progress", "resolved"):
+            raise DomainError(422, "INVALID_STATUS")
+        with self._write() as session:
+            user = self._user(session, uid)
+            ticket = self._ticket(session, user, tid)
+            if user["role"] != "agent":
+                raise DomainError(403, "AGENT_REQUIRED")
+            if ticket["version"] != expected_version:
+                raise DomainError(409, "VERSION_CONFLICT")
+            if status == ticket["status"]:
+                return ticket
+            following = {"open": "in_progress", "in_progress": "resolved"}
+            if following.get(ticket["status"]) != status:
+                raise DomainError(409, "INVALID_STATUS_TRANSITION")
+            changed = session.execute(
+                update(tickets)
+                .where(tickets.c.id == tid, tickets.c.version == expected_version)
+                .values(status=status, version=expected_version + 1)
+            )
+            if changed.rowcount != 1:
+                raise DomainError(409, "VERSION_CONFLICT")
+            return self._ticket(session, user, tid)
+
+    def create_draft(self, uid, title, description, *, expected_scope=None):
+        title, description = self._content(title, description)
+        with self._write() as session:
+            user = self._user(session, uid, expected_scope=expected_scope)
+            draft = {
+                "id": uuid4().hex,
+                "owner_id": uid,
+                "team_id": user["team_id"],
+                "title": title,
+                "description": description,
+                "version": 1,
+                "status": "editable",
+                "ticket_id": None,
+                "confirmed_version": None,
+                "updated_at": datetime.now(UTC).isoformat(timespec="microseconds"),
+            }
+            session.execute(insert(drafts).values(**draft))
+            return draft
+
+    def get_draft(self, uid, did):
+        with Session(self.engine) as session:
+            return self._draft(session, self._user(session, uid), did)
+
+    def update_draft(self, uid, did, title, description, expected_version, *, expected_scope=None):
+        title, description = self._content(title, description)
+        self._version(expected_version)
+        with self._write() as session:
+            user = self._user(session, uid, expected_scope=expected_scope)
+            draft = self._draft(session, user, did, lock=True)
+            if draft["status"] != "editable":
+                raise DomainError(409, "DRAFT_ALREADY_CONFIRMED")
+            if draft["version"] != expected_version:
+                raise DomainError(409, "VERSION_CONFLICT")
+            changed = session.execute(
+                update(drafts)
+                .where(
+                    drafts.c.id == did,
+                    drafts.c.version == expected_version,
+                    drafts.c.status == "editable",
+                )
+                .values(
+                    title=title, description=description, version=expected_version + 1,
+                    updated_at=datetime.now(UTC).isoformat(timespec="microseconds"),
+                )
+            )
+            if changed.rowcount != 1:
+                raise DomainError(409, "VERSION_CONFLICT")
+            return self._draft(session, user, did)
+
+    def confirm_draft(self, uid, did, expected_version, key):
+        self._version(expected_version)
+        fingerprint = self._fingerprint(
+            key,
+            {
+                "operation": "confirm_draft",
+                "draft_id": did,
+                "version": expected_version,
+            },
+        )
+        try:
+            with self._write() as session:
+                user = self._user(session, uid)
+                existing = self._replay(session, user, key, fingerprint)
+                if existing is not None:
+                    return existing, False
+                draft = self._draft(session, user, did, lock=True)
+                if draft["status"] == "confirmed":
+                    if draft["confirmed_version"] != expected_version:
+                        raise DomainError(409, "VERSION_CONFLICT")
+                    ticket = self._ticket(session, user, draft["ticket_id"])
+                    created = False
+                else:
+                    if draft["version"] != expected_version:
+                        raise DomainError(409, "VERSION_CONFLICT")
+                    ticket = self._new_ticket(
+                        user, draft["title"], draft["description"], did
+                    )
+                    changed = session.execute(
+                        update(drafts)
+                        .where(
+                            drafts.c.id == did,
+                            drafts.c.version == expected_version,
+                            drafts.c.status == "editable",
+                        )
+                        .values(
+                            status="confirmed",
+                            ticket_id=ticket["id"],
+                            confirmed_version=expected_version,
+                            updated_at=datetime.now(UTC).isoformat(timespec="microseconds"),
+                            version=expected_version + 1,
+                        )
+                    )
+                    if changed.rowcount != 1:
+                        raise DomainError(409, "VERSION_CONFLICT")
+                    session.execute(insert(tickets).values(**ticket))
+                    created = True
+                session.execute(
+                    insert(receipts).values(
+                        user_id=uid,
+                        key=key,
+                        fingerprint=fingerprint,
+                        ticket_id=ticket["id"],
+                    )
+                )
+                return ticket, created
+        except IntegrityError as error:
+            return self._recover_receipt(uid, key, fingerprint, error)
+
+    def list_documents(self, uid):
+        with Session(self.engine) as session:
+            user = self._user(session, uid)
+            return [
+                dict(row)
+                for row in session.execute(
+                    select(
+                        documents.c.id,
+                        documents.c.title,
+                        documents.c.text,
+                        documents.c.version,
+                    )
+                    .where(
+                        documents.c.is_current.is_(True),
+                        or_(
+                            documents.c.team_id.is_(None),
+                            documents.c.team_id == user["team_id"],
+                        ),
+                    )
+                    .order_by(documents.c.id)
+                ).mappings()
+            ]
+
+    @staticmethod
+    def _page(session, query, timestamp, identifier, limit, cursor):
+        if type(limit) is not int or not 1 <= limit <= 100:
+            raise DomainError(422, "INVALID_PAGE_LIMIT")
+        if cursor:
+            try:
+                if len(cursor) > 512:
+                    raise ValueError("cursor too long")
+                boundary = json.loads(
+                    base64.b64decode(cursor, altchars=b"-_", validate=True)
+                )
+                if not (
+                    isinstance(boundary, list)
+                    and len(boundary) == 2
+                    and all(
+                        isinstance(value, str) and len(value) <= 64
+                        for value in boundary
+                    )
+                    and boundary[1]
+                ):
+                    raise ValueError("invalid cursor")
+            except (ValueError, TypeError, UnicodeError):
+                raise DomainError(422, "INVALID_CURSOR") from None
+            stamp, last_id = boundary
+            query = query.where(
+                or_(timestamp < stamp, and_(timestamp == stamp, identifier < last_id))
+            )
+        rows = (
+            session.execute(
+                query.order_by(timestamp.desc(), identifier.desc()).limit(limit + 1)
+            )
+            .mappings()
+            .all()
+        )
+        items = [dict(row) for row in rows[:limit]]
+        next_cursor = None
+        if len(rows) > limit:
+            next_cursor = base64.urlsafe_b64encode(
+                json.dumps(
+                    [items[-1][timestamp.name], items[-1][identifier.name]]
+                ).encode()
+            ).decode()
+        return {"items": items, "next_cursor": next_cursor}
+
+    def page_tickets(self, uid, limit=20, cursor=None, status=None):
+        if status is not None and status not in ("open", "in_progress", "resolved"):
+            raise DomainError(422, "INVALID_STATUS")
+        with Session(self.engine) as session:
+            user = self._user(session, uid)
+            query = select(tickets).where(self._ticket_filter(user))
+            if status is not None:
+                query = query.where(tickets.c.status == status)
+            return self._page(
+                session, query, tickets.c.created_at, tickets.c.id, limit, cursor
+            )
+
+    def page_drafts(self, uid, limit=20, cursor=None, status=None):
+        if status is not None and status not in ("editable", "confirmed"):
+            raise DomainError(422, "INVALID_STATUS")
+        with Session(self.engine) as session:
+            user = self._user(session, uid)
+            c = drafts.c
+            query = select(
+                c.id, c.title, c.version, c.status, c.ticket_id, c.updated_at
+            ).where(c.owner_id == user["id"], c.team_id == user["team_id"])
+            if status is not None:
+                query = query.where(c.status == status)
+            return self._page(session, query, c.updated_at, c.id, limit, cursor)
+
+    @staticmethod
+    def _agent(user):
+        if user["role"] != "agent":
+            raise DomainError(403, "AGENT_REQUIRED")
+
+    @staticmethod
+    def _job_result(row):
+        return {
+            key: row[key]
+            for key in (
+                "id",
+                "doc_id",
+                "doc_version",
+                "status",
+                "attempts",
+                "error_code",
+                "title",
+                "created_at",
+                "updated_at",
+            )
+        }
+
+    def submit_document(self, uid, title, text, doc_id=None):
+        if (
+            not isinstance(title, str)
+            or not title.strip()
+            or len(title.strip()) > 200
+            or not isinstance(text, str)
+            or not text.strip()
+            or len(text) > 50000
+        ):
+            raise DomainError(422, "INVALID_DOCUMENT")
+        if doc_id is not None and (
+            not isinstance(doc_id, str) or not 1 <= len(doc_id) <= 64
+        ):
+            raise DomainError(422, "INVALID_DOCUMENT_ID")
+        with self._write() as session:
+            user = self._user(session, uid)
+            self._agent(user)
+            if doc_id:
+                head = (
+                    session.execute(
+                        select(document_heads)
+                        .where(
+                            document_heads.c.id == doc_id,
+                            document_heads.c.team_id == user["team_id"],
+                        )
+                        .with_for_update()
+                    )
+                    .mappings()
+                    .first()
+                )
+                if head is None:
+                    # Lock an existing version before bootstrapping its head; this
+                    # serializes concurrent first imports of a v0.1 document.
+                    old = (
+                        session.execute(
+                            select(documents)
+                            .where(
+                                documents.c.id == doc_id,
+                                documents.c.team_id == user["team_id"],
+                            )
+                            .order_by(documents.c.version.desc())
+                            .with_for_update()
+                        )
+                        .mappings()
+                        .first()
+                    )
+                    if old is None:
+                        raise DomainError(404, "DOCUMENT_NOT_FOUND")
+                    head = (
+                        session.execute(
+                            select(document_heads)
+                            .where(document_heads.c.id == doc_id)
+                            .with_for_update()
+                        )
+                        .mappings()
+                        .first()
+                    )
+                    if head is None:
+                        session.execute(
+                            insert(document_heads).values(
+                                id=doc_id,
+                                team_id=user["team_id"],
+                                latest_submitted=old["version"],
+                            )
+                        )
+                        head = {"latest_submitted": old["version"]}
+                version = head["latest_submitted"] + 1
+                session.execute(
+                    update(document_heads)
+                    .where(document_heads.c.id == doc_id)
+                    .values(latest_submitted=version)
+                )
+            else:
+                doc_id, version = uuid4().hex, 1
+                session.execute(
+                    insert(document_heads).values(
+                        id=doc_id, team_id=user["team_id"], latest_submitted=version
+                    )
+                )
+            now = datetime.now(UTC).isoformat()
+            job = {
+                "id": uuid4().hex,
+                "team_id": user["team_id"],
+                "submitted_by": uid,
+                "doc_id": doc_id,
+                "doc_version": version,
+                "title": title.strip(),
+                "text": text.strip(),
+                "status": "queued",
+                "attempts": 0,
+                "error_code": None,
+                "created_at": now,
+                "updated_at": now,
+            }
+            session.execute(insert(jobs).values(**job))
+            session.execute(
+                insert(outbox).values(
+                    id=job["id"], generation=1, published_at=None, available_at=0
+                )
+            )
+            return self._job_result(job)
+
+    def get_job(self, uid, jid):
+        with Session(self.engine) as session:
+            user = self._user(session, uid)
+            self._agent(user)
+            row = (
+                session.execute(
+                    select(jobs).where(
+                        jobs.c.id == jid, jobs.c.team_id == user["team_id"]
+                    )
+                )
+                .mappings()
+                .first()
+            )
+            if row is None:
+                raise DomainError(404, "JOB_NOT_FOUND")
+            return self._job_result(row)
+
+    def list_jobs(self, uid):
+        with Session(self.engine) as session:
+            user = self._user(session, uid)
+            self._agent(user)
+            return [
+                self._job_result(row)
+                for row in session.execute(
+                    select(jobs)
+                    .where(jobs.c.team_id == user["team_id"])
+                    .order_by(jobs.c.created_at.desc(), jobs.c.id.desc())
+                    .limit(100)
+                ).mappings()
+            ]
+
+    def list_document_versions(self, uid, doc_id):
+        with Session(self.engine) as session:
+            user = self._user(session, uid)
+            self._agent(user)
+            rows = [
+                dict(row)
+                for row in session.execute(
+                    select(documents)
+                    .where(
+                        documents.c.id == doc_id, documents.c.team_id == user["team_id"]
+                    )
+                    .order_by(documents.c.version.desc())
+                ).mappings()
+            ]
+            if not rows:
+                raise DomainError(404, "DOCUMENT_NOT_FOUND")
+            return rows
+
+    def document_revision(self, uid):
+        # Authorize and read only revision metadata on the cache hit path; do not
+        # load the document bodies that Redis is meant to cache.
+        with Session(self.engine) as session:
+            user = self._user(session, uid)
+            visible = [
+                (row.id, row.version)
+                for row in session.execute(
+                    select(documents.c.id, documents.c.version)
+                    .where(
+                        documents.c.is_current.is_(True),
+                        or_(
+                            documents.c.team_id.is_(None),
+                            documents.c.team_id == user["team_id"],
+                        ),
+                    )
+                    .order_by(documents.c.id)
+                )
+            ]
+        return hashlib.sha256(json.dumps(visible, sort_keys=True).encode()).hexdigest()

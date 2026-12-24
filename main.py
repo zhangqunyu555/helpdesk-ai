@@ -1,0 +1,404 @@
+"""Equipment support API. Identity and all writes are enforced outside the model."""
+
+import asyncio
+import os
+import secrets
+from contextlib import asynccontextmanager
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from time import perf_counter, time_ns
+from typing import Annotated, Literal
+
+import jwt
+from dotenv import load_dotenv
+from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse
+from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from pydantic import BaseModel, ConfigDict, Field
+
+from helpdesk.ai_service import SearchInput, generate_draft, search_references
+from helpdesk.graph_lab import GraphLab
+from helpdesk.observability import Telemetry
+from helpdesk.resources import (
+    AdmissionGate,
+    CachedStore,
+    RedisServices,
+    until_disconnect,
+)
+from helpdesk.store import DomainError, Store
+
+ROOT = Path(__file__).resolve().parent
+load_dotenv(ROOT / ".env", override=False)
+bearer = HTTPBearer(auto_error=False)
+
+
+class Content(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    title: str = Field(min_length=1, max_length=120)
+    description: str = Field(min_length=1, max_length=8000)
+
+
+class DraftEdit(Content):
+    expected_version: int = Field(ge=1, strict=True)
+
+
+class VersionInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    expected_version: int = Field(ge=1, strict=True)
+
+
+class StatusInput(VersionInput):
+    status: Literal["open", "in_progress", "resolved"]
+
+
+class LoginInput(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    username: str = Field(min_length=1, max_length=80)
+    password: str = Field(min_length=1, max_length=256)
+
+
+class DocumentInput(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    title: str = Field(min_length=1, max_length=200)
+    text: str = Field(min_length=1, max_length=50000)
+    doc_id: str | None = Field(default=None, min_length=1, max_length=64)
+
+
+class GraphInput(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    message: str = Field(min_length=1, max_length=8000)
+
+
+class GraphDecision(VersionInput):
+    action: Literal["approve", "reject"]
+
+
+class AIInput(BaseModel):
+    strategy: Literal["single", "multi", "fixed"] = "single"
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    message: str = Field(min_length=1, max_length=8000)
+    draft_id: str | None = Field(default=None, max_length=64)
+    expected_version: int | None = Field(default=None, ge=1, strict=True)
+
+
+def local_secret(directory: Path) -> str:
+    configured = os.getenv("JWT_SECRET")
+    if configured:
+        if len(configured) < 32:
+            raise RuntimeError("JWT_SECRET must contain at least 32 characters")
+        return configured
+    directory.mkdir(parents=True, exist_ok=True)
+    path = directory / ".jwt_secret"
+    try:
+        with open(path, "x", opener=lambda p, f: os.open(p, f, 0o600)) as handle:
+            handle.write(secrets.token_urlsafe(48))
+    except FileExistsError:
+        pass
+    return path.read_text().strip()
+
+
+def create_app(
+    database_url: str | None = None,
+    *,
+    jwt_secret: str | None = None,
+    demo_password: str | None = None,
+) -> FastAPI:
+    data_dir = ROOT / "data" / "private"
+    data_dir.mkdir(parents=True, exist_ok=True)
+    store = Store(
+        database_url
+        or os.getenv("DATABASE_URL")
+        or f"sqlite:///{data_dir / 'helpdesk.db'}"
+    )
+    secret = jwt_secret or local_secret(data_dir)
+    if os.getenv("SEED_DEMO", "1") == "1":
+        store.seed_demo(demo_password or os.getenv("DEMO_PASSWORD", "DemoPass123!"))
+    resources = RedisServices(
+        os.getenv("REDIS_URL"), limit=int(os.getenv("AI_QUOTA", "12"))
+    )
+    telemetry = Telemetry(os.getenv("OTEL_EXPORTER_OTLP_ENDPOINT"))
+    graph = GraphLab(os.getenv("GRAPH_CHECKPOINT_PATH", str(data_dir / "graph.sqlite")))
+    gate = AdmissionGate(
+        capacity=int(os.getenv("AI_CONCURRENCY", "4")),
+        per_user=int(os.getenv("AI_PER_USER", "2")),
+        queue_size=int(os.getenv("AI_QUEUE_SIZE", "16")),
+        wait_timeout=float(os.getenv("AI_QUEUE_TIMEOUT", "5")),
+    )
+    cached = CachedStore(store, resources)
+
+    @asynccontextmanager
+    async def lifespan(_):
+        try:
+            yield
+        finally:
+            resources.close()
+            graph.close()
+            telemetry.close()
+            store.engine.dispose()
+
+    application = FastAPI(title="Helpdesk Agent", version="1.0.0", lifespan=lifespan)
+    application.state.store = store
+    application.state.resources = resources
+    application.state.gate = gate
+    application.middleware("http")(telemetry.middleware)
+
+    @application.exception_handler(DomainError)
+    async def domain_error(_: Request, error: DomainError):
+        return JSONResponse(
+            status_code=error.status_code, content={"detail": error.code}
+        )
+
+    def current_user(
+        credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(bearer)],
+    ):
+        failure = HTTPException(
+            401, "UNAUTHENTICATED", headers={"WWW-Authenticate": "Bearer"}
+        )
+        if credentials is None:
+            raise failure
+        try:
+            claims = jwt.decode(
+                credentials.credentials,
+                secret,
+                algorithms=["HS256"],
+                options={"require": ["exp", "sub", "iat"]},
+                audience="helpdesk-agent",
+                issuer="helpdesk-agent",
+            )
+            user = store.get_user(claims["sub"])
+            if user is None:
+                raise failure
+            return user
+        except jwt.InvalidTokenError:
+            raise failure from None
+
+    User = Annotated[dict, Depends(current_user)]
+    Key = Annotated[str, Header(alias="Idempotency-Key", min_length=1, max_length=128)]
+
+    @application.get("/health")
+    def health() -> dict[str, str]:
+        return {"status": "ok", "service": "helpdesk-agent"}
+
+    @application.get("/", include_in_schema=False)
+    def home():
+        built = ROOT / "frontend" / "dist" / "index.html"
+        if built.exists():
+            return FileResponse(built, headers={"Cache-Control": "no-cache"})
+        return HTMLResponse("<!doctype html><title>Helpdesk API</title><h1>Helpdesk API</h1>"
+                            "<p>Build the web client with npm --prefix frontend run build.</p>")
+
+    @application.get("/api/info")
+    def info():
+        return {
+            "ai_mode": os.getenv("AI_MODE", "fake"),
+            "database": store.engine.dialect.name,
+            "model": os.getenv("OPENAI_MODEL")
+            if os.getenv("AI_MODE") == "langchain"
+            else None,
+            "redis": resources.client is not None,
+            "mq": bool(os.getenv("RABBITMQ_URL")),
+            "version": "1.0.0",
+            "strategies": ["single", "multi", "fixed"],
+        }
+
+    @application.post("/auth/login")
+    def login(body: LoginInput):
+        user = store.authenticate(body.username, body.password)
+        if user is None:
+            raise HTTPException(401, "INVALID_CREDENTIALS")
+        now = datetime.now(UTC)
+        token = jwt.encode(
+            {
+                "sub": user["id"],
+                "iat": now,
+                "exp": now + timedelta(hours=2),
+                "aud": "helpdesk-agent",
+                "iss": "helpdesk-agent",
+            },
+            secret,
+            algorithm="HS256",
+        )
+        return {"access_token": token, "token_type": "bearer", "user": user}
+
+    @application.get("/auth/me")
+    def me(user: User):
+        return user
+
+    @application.get("/tickets")
+    def list_tickets(user: User):
+        return store.list_tickets(user["id"])
+
+    @application.get("/tickets/{ticket_id}")
+    def get_ticket(ticket_id: str, user: User):
+        return store.get_ticket(user["id"], ticket_id)
+
+    @application.post("/tickets")
+    def create_ticket(body: Content, user: User, key: Key, response: Response):
+        ticket, created = store.create_ticket(
+            user["id"], body.title, body.description, key
+        )
+        response.status_code = 201 if created else 200
+        return ticket
+
+    @application.patch("/tickets/{ticket_id}")
+    def update_ticket(ticket_id: str, body: StatusInput, user: User):
+        return store.update_ticket(
+            user["id"], ticket_id, body.status, body.expected_version
+        )
+
+    @application.post("/drafts", status_code=201)
+    def create_draft(body: Content, user: User):
+        return store.create_draft(user["id"], body.title, body.description)
+
+    @application.get("/drafts/{draft_id}")
+    def get_draft(draft_id: str, user: User):
+        return store.get_draft(user["id"], draft_id)
+
+    @application.patch("/drafts/{draft_id}")
+    def update_draft(draft_id: str, body: DraftEdit, user: User):
+        return store.update_draft(
+            user["id"], draft_id, body.title, body.description, body.expected_version
+        )
+
+    @application.post("/drafts/{draft_id}/confirm")
+    def confirm_draft(
+        draft_id: str, body: VersionInput, user: User, key: Key, response: Response
+    ):
+        ticket, created = store.confirm_draft(
+            user["id"], draft_id, body.expected_version, key
+        )
+        response.status_code = 201 if created else 200
+        return ticket
+
+    @application.get("/api/tickets")
+    def page_tickets(
+        user: User,
+        limit: int = 20,
+        cursor: str | None = None,
+        status: Literal["open", "in_progress", "resolved"] | None = None,
+    ):
+        return store.page_tickets(user["id"], limit, cursor, status)
+
+    @application.get("/api/drafts")
+    def page_drafts(
+        user: User,
+        limit: int = 20,
+        cursor: str | None = None,
+        status: Literal["editable", "confirmed"] | None = None,
+    ):
+        return store.page_drafts(user["id"], limit, cursor, status)
+
+    @application.get("/documents")
+    def documents(user: User):
+        return resources.documents(store, user["id"])
+
+    @application.post("/documents/imports", status_code=202)
+    def submit_document(body: DocumentInput, user: User):
+        return store.submit_document(user["id"], body.title, body.text, body.doc_id)
+
+    @application.get("/documents/{doc_id}/versions")
+    def document_versions(doc_id: str, user: User):
+        return store.list_document_versions(user["id"], doc_id)
+
+    @application.get("/jobs")
+    def list_jobs(user: User):
+        return store.list_jobs(user["id"])
+
+    @application.get("/jobs/{job_id}")
+    def get_job(job_id: str, user: User):
+        return store.get_job(user["id"], job_id)
+
+    @application.post("/labs/graph/runs", status_code=201)
+    def graph_start(body: GraphInput, user: User):
+        return graph.start(user["id"], body.message)
+
+    @application.get("/labs/graph/runs/{run_id}")
+    def graph_get(run_id: str, user: User):
+        return graph.get(user["id"], run_id)
+
+    @application.post("/labs/graph/runs/{run_id}/resume")
+    def graph_resume(run_id: str, body: GraphDecision, user: User):
+        return graph.resume(user["id"], run_id, body.model_dump())
+
+    @application.get("/metrics", include_in_schema=False)
+    def metrics():
+        return Response(telemetry.render(), media_type="text/plain; version=0.0.4")
+
+    @application.get("/runtime")
+    def runtime(user: User):
+        return {
+            "admission": gate.snapshot(),
+            "scope": "single_process",
+            "redis": {
+                "enabled": resources.client is not None,
+                "hits": resources.hits,
+                "misses": resources.misses,
+                "errors": resources.errors,
+            },
+        }
+
+    @application.post("/ai/draft")
+    async def ai_draft(body: AIInput, user: User, request: Request):
+        if (body.draft_id is None) != (body.expected_version is None):
+            raise HTTPException(422, "DRAFT_ID_AND_VERSION_REQUIRED_TOGETHER")
+
+        async def admitted_generation():
+            await asyncio.to_thread(resources.check_quota, user["id"])
+            async with gate.enter(user["id"]) as waited:
+                queued = telemetry.tracer.start_span(
+                    "ai.queue", start_time=time_ns() - int(waited * 1e9)
+                )
+                queued.end()
+                telemetry.queue.observe(waited)
+                telemetry.active.inc()
+                started = perf_counter()
+                try:
+                    with telemetry.tracer.start_as_current_span("ai.generate"):
+                        result = await generate_draft(
+                            cached,
+                            user["id"],
+                            body.message,
+                            body.draft_id,
+                            body.expected_version,
+                            strategy=body.strategy,
+                        )
+                    usage = result.get("usage") or {}
+                    for kind in ("input_tokens", "output_tokens"):
+                        if isinstance(usage.get(kind), int):
+                            telemetry.tokens.labels(kind).inc(usage[kind])
+                    return result
+                finally:
+                    telemetry.active.dec()
+                    telemetry.inference.labels(
+                        os.getenv("AI_MODE", "fake"), body.strategy
+                    ).observe(perf_counter() - started)
+
+        try:
+            with telemetry.tracer.start_as_current_span("ai.request"):
+                # Watch the entire admission lifecycle: queued disconnects must
+                # release their waiter without ever starting a model request.
+                return await until_disconnect(request, admitted_generation())
+        except DomainError as error:
+            telemetry.rejected.labels(str(error.status_code)).inc()
+            raise
+        except asyncio.CancelledError:
+            telemetry.rejected.labels("cancelled").inc()
+            raise
+
+    @application.post("/api/manuals/search")
+    async def manual_search(body: SearchInput, user: User, request: Request):
+        async def read():
+            async with gate.enter(user["id"]):
+                return await search_references(cached, user, body.query)
+
+        return await until_disconnect(request, read())
+
+    from fastapi.staticfiles import StaticFiles
+
+    assets = ROOT / "frontend" / "dist" / "assets"
+    if assets.exists():
+        application.mount("/assets", StaticFiles(directory=assets), name="assets")
+    return application
+
+
+app = create_app()

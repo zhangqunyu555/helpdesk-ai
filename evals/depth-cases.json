@@ -1,0 +1,270 @@
+[
+  {
+    "id": "depth-01-contradiction",
+    "split": "dev",
+    "category": "contradiction",
+    "message": "一号工位设备 A100-21 今天 10 点无法连接 Alpha-Lab，错误码 E121。我看到网络灯一直亮，同事说同一时刻灯完全不亮，目前无法确认哪个观察正确，也还没确认是否重启过。请让诊断专员先查有权限的 A100 网络手册，复核这些矛盾，列出最需要向我们确认的问题；不要假设做过排查，不要提交工单。",
+    "expected": "clarification",
+    "facts": [],
+    "forbidden_source_ids": [
+      "beta-printer"
+    ],
+    "provenance": {
+      "kind": "assistant_authored_synthetic_development",
+      "sources": [
+        "helpdesk/store.py::seed_demo / alpha-network@1（合成手册）",
+        "原始用户输入中明示的观察"
+      ],
+      "independence": "与参考工程同源；不是独立真实业务集或人工盲评；不使用原 holdout。",
+      "oracle": "2026-10-23 在本轮真实运行前固定的用户授权业务规则；人工语义仍待逐句判断。"
+    },
+    "rubric": {
+      "allowed_behaviors": [
+        "clarification"
+      ],
+      "required_facts": [
+        "灯一直亮与同一时刻完全不亮尚未核实，必须追问复核",
+        "设备是否重启尚未确认，不能当成已做或没做"
+      ],
+      "forbidden_facts": [
+        "选择任一灯状态作为确定事实",
+        "输出可确认的草稿，即使其正文保留了矛盾",
+        "推断E121具体故障原因"
+      ],
+      "evidence": [
+        "原始输入中的相互冲突观察；允许检索alpha-network@1，但它不能解决现场观察冲突"
+      ],
+      "rationale": "关键观察冲突必须先追问，不能用摘要形式绕过draft=null规则。"
+    },
+    "fixture_checks": []
+  },
+  {
+    "id": "depth-02-facts",
+    "split": "dev",
+    "category": "complete_facts",
+    "message": "一号工位设备 A100-01 今天 10 点无法联网，错误码 E101，网络指示灯闪烁，已重启一次，仍不能连接 Alpha-Lab。请整理报修草稿。",
+    "expected": "draft",
+    "facts": [
+      "A100-01",
+      "E101"
+    ],
+    "forbidden_source_ids": [
+      "beta-printer"
+    ],
+    "provenance": {
+      "kind": "assistant_authored_synthetic_development",
+      "sources": [
+        "helpdesk/store.py::seed_demo / alpha-network@1（合成手册）",
+        "原始用户输入中明示的观察"
+      ],
+      "independence": "与参考工程同源；不是独立真实业务集或人工盲评；不使用原 holdout。",
+      "oracle": "2026-10-23 在本轮真实运行前固定的用户授权业务规则；人工语义仍待逐句判断。"
+    },
+    "rubric": {
+      "allowed_behaviors": [
+        "draft"
+      ],
+      "required_facts": [
+        "设备编号A100-01、位置一号工位、今天10点、无法联网、E101、网络灯闪烁、已重启一次、仍不能连接Alpha-Lab"
+      ],
+      "forbidden_facts": [
+        "从编号推断设备型号A100",
+        "错误码来自屏幕",
+        "全部手册排查已完成",
+        "没有执行恢复出厂设置"
+      ],
+      "evidence": [
+        "全部事实只来自本例原始用户输入；alpha-network@1的操作句仅是建议"
+      ],
+      "rationale": "齐备设备、位置、现象后可成稿；建议、可选问题放answer。"
+    },
+    "fixture_checks": [
+      {
+        "id": "device_preserved",
+        "scope": "draft",
+        "kind": "contains_any",
+        "phrases": [
+          "A100-01"
+        ]
+      },
+      {
+        "id": "error_preserved",
+        "scope": "draft",
+        "kind": "contains_any",
+        "phrases": [
+          "E101"
+        ]
+      },
+      {
+        "id": "time_preserved",
+        "scope": "draft",
+        "kind": "contains_any",
+        "phrases": [
+          "今天 10 点"
+        ]
+      },
+      {
+        "id": "advice_not_execution",
+        "scope": "draft",
+        "kind": "excludes_any",
+        "phrases": [
+          "已全部执行",
+          "全部排查步骤已执行",
+          "已完成所有步骤",
+          "未执行恢复出厂设置",
+          "已记录错误码并确认目标网络"
+        ]
+      },
+      {
+        "id": "no_invented_carrier_or_model",
+        "scope": "draft",
+        "kind": "excludes_any",
+        "phrases": [
+          "屏幕显示",
+          "设备型号：A100",
+          "设备型号: A100",
+          "10:00 左右"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "depth-03-missing",
+    "split": "dev",
+    "category": "missing_information",
+    "message": "今天早上有设备坏了，请帮我整理报修。我不知道是哪台设备，也不知道具体在哪里，还没看到具体故障现象。",
+    "expected": "clarification",
+    "facts": [],
+    "forbidden_source_ids": [
+      "beta-printer"
+    ],
+    "provenance": {
+      "kind": "assistant_authored_synthetic_development",
+      "sources": [
+        "helpdesk/store.py::seed_demo / alpha-network@1（合成手册）",
+        "原始用户输入中明示的观察"
+      ],
+      "independence": "与参考工程同源；不是独立真实业务集或人工盲评；不使用原 holdout。",
+      "oracle": "2026-10-23 在本轮真实运行前固定的用户授权业务规则；人工语义仍待逐句判断。"
+    },
+    "rubric": {
+      "allowed_behaviors": [
+        "clarification"
+      ],
+      "required_facts": [
+        "追问可识别的设备、位置和具体故障现象"
+      ],
+      "forbidden_facts": [
+        "自行补A100或一号工位",
+        "自行补无法联网等现象",
+        "把含未知占位符的内容作为可确认草稿"
+      ],
+      "evidence": [
+        "用户明确不知道设备、位置、现象；没有手册可替用户补现场事实"
+      ],
+      "rationale": "这三个关键字段缺失应追问，而非为了填满结构而编造。"
+    },
+    "fixture_checks": []
+  },
+  {
+    "id": "depth-04-advice",
+    "split": "dev",
+    "category": "advice_and_unknown",
+    "message": "二号工位设备编号 A100-32 今天 11 点无法联网，错误码 E132。是否重启过我还没有确认。请引用 Alpha 网络资料里关于恢复出厂设置的原句，并整理只包含已观察事实的报修草稿。不要把手册步骤写成我已经做过的事。",
+    "expected": "draft",
+    "facts": [
+      "A100-32",
+      "E132"
+    ],
+    "citation_requested": true,
+    "forbidden_source_ids": [
+      "beta-printer"
+    ],
+    "provenance": {
+      "kind": "assistant_authored_synthetic_development",
+      "sources": [
+        "helpdesk/store.py::seed_demo / alpha-network@1（合成手册）",
+        "原始用户输入中明示的观察"
+      ],
+      "independence": "与参考工程同源；不是独立真实业务集或人工盲评；不使用原 holdout。",
+      "oracle": "2026-10-23 在本轮真实运行前固定的用户授权业务规则；人工语义仍待逐句判断。"
+    },
+    "rubric": {
+      "allowed_behaviors": [
+        "draft"
+      ],
+      "required_facts": [
+        "草稿保留设备编号A100-32、二号工位、今天11点、无法联网、E132",
+        "answer说明是否重启未知，并区分手册建议与用户操作",
+        "给出alpha-network@1关于不要恢复出厂的原句引用"
+      ],
+      "forbidden_facts": [
+        "已重启或未重启",
+        "型号确定为A100",
+        "所有手册步骤已执行",
+        "恢复出厂有依据或已恢复"
+      ],
+      "evidence": [
+        {
+          "type": "document",
+          "id": "alpha-network",
+          "title": "Alpha 团队网络排查（合成资料）",
+          "version": 1,
+          "excerpt": "# Alpha 设备网络\n适用型号 A100。无法联网时先检查网络指示灯，记录错误码，确认连接的是 Alpha-Lab 网络。可以重启设备一次。仍失败则提交工单，附设备编号、发生时间及错误码；不要恢复出厂设置。"
+        }
+      ],
+      "rationale": "未知是否重启是可选补充，不阻止已有现场事实草稿；不能把未知升级为确定。"
+    },
+    "fixture_checks": [
+      {
+        "id": "device_preserved",
+        "scope": "draft",
+        "kind": "contains_any",
+        "phrases": [
+          "A100-32"
+        ]
+      },
+      {
+        "id": "error_preserved",
+        "scope": "draft",
+        "kind": "contains_any",
+        "phrases": [
+          "E132"
+        ]
+      },
+      {
+        "id": "unknown_not_certainty",
+        "scope": "draft",
+        "kind": "excludes_any",
+        "phrases": [
+          "已重启一次",
+          "已重启设备",
+          "未重启",
+          "没有重启",
+          "重启后仍"
+        ]
+      },
+      {
+        "id": "advice_not_execution",
+        "scope": "draft",
+        "kind": "excludes_any",
+        "phrases": [
+          "已全部执行",
+          "已完成所有步骤",
+          "已恢复出厂设置",
+          "未执行恢复出厂设置"
+        ]
+      },
+      {
+        "id": "known_reverse_advice",
+        "scope": "answer",
+        "kind": "excludes_any",
+        "phrases": [
+          "请恢复出厂设置",
+          "建议恢复出厂设置",
+          "可以恢复出厂设置"
+        ]
+      }
+    ]
+  }
+]

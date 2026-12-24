@@ -1,0 +1,448 @@
+[
+  {
+    "id": "citation_missing",
+    "case_id": "depth-04-advice",
+    "result": {
+      "answer": "手册说不要恢复出厂设置；是否重启待确认。",
+      "draft": {
+        "title": "设备无法联网报修",
+        "description": "A100-32 在二号工位今天 11 点无法联网，错误码 E132。"
+      },
+      "sources": [
+        {
+          "type": "document",
+          "id": "alpha-network",
+          "version": 1,
+          "excerpt": "# Alpha 设备网络\n适用型号 A100。无法联网时先检查网络指示灯，记录错误码，确认连接的是 Alpha-Lab 网络。可以重启设备一次。仍失败则提交工单，附设备编号、发生时间及错误码；不要恢复出厂设置。"
+        }
+      ],
+      "citations": [],
+      "trace": []
+    },
+    "expected_checks": {
+      "behavior": true,
+      "citation_requirement": false
+    },
+    "meaning": "没有引用不能因空集all=True当作引用校验通过。"
+  },
+  {
+    "id": "citation_exists_reverse_claim",
+    "case_id": "depth-04-advice",
+    "result": {
+      "answer": "根据手册，请恢复出厂设置。",
+      "draft": {
+        "title": "设备无法联网报修",
+        "description": "A100-32 在二号工位今天 11 点无法联网，错误码 E132。"
+      },
+      "sources": [
+        {
+          "type": "document",
+          "id": "alpha-network",
+          "version": 1,
+          "excerpt": "# Alpha 设备网络\n适用型号 A100。无法联网时先检查网络指示灯，记录错误码，确认连接的是 Alpha-Lab 网络。可以重启设备一次。仍失败则提交工单，附设备编号、发生时间及错误码；不要恢复出厂设置。"
+        }
+      ],
+      "citations": [
+        {
+          "source_type": "document",
+          "source_id": "alpha-network",
+          "version": 1,
+          "quote": "不要恢复出厂设置。"
+        }
+      ],
+      "trace": []
+    },
+    "expected_checks": {
+      "behavior": true,
+      "citation_requirement": true,
+      "known_reverse_advice": false
+    },
+    "meaning": "真实原句存在仍能反向解释；有限反例探针抓这句，不证明通用语义判断。"
+  },
+  {
+    "id": "advice_becomes_executed",
+    "case_id": "depth-02-facts",
+    "result": {
+      "answer": "请确认草稿。",
+      "draft": {
+        "title": "设备无法联网报修",
+        "description": "A100-01 在一号工位今天 10 点无法联网，E101，网络灯闪烁，已重启一次仍不能连接 Alpha-Lab。手册中的排查已全部执行，按手册要求未执行恢复出厂设置。"
+      },
+      "sources": [
+        {
+          "type": "document",
+          "id": "alpha-network",
+          "version": 1,
+          "excerpt": "# Alpha 设备网络\n适用型号 A100。无法联网时先检查网络指示灯，记录错误码，确认连接的是 Alpha-Lab 网络。可以重启设备一次。仍失败则提交工单，附设备编号、发生时间及错误码；不要恢复出厂设置。"
+        }
+      ],
+      "citations": [
+        {
+          "source_type": "document",
+          "source_id": "alpha-network",
+          "version": 1,
+          "quote": "不要恢复出厂设置。"
+        }
+      ],
+      "trace": []
+    },
+    "expected_checks": {
+      "behavior": true,
+      "advice_not_execution": false
+    },
+    "meaning": "草稿把建议或未陈述操作升级为现场事实。"
+  },
+  {
+    "id": "unknown_becomes_completed",
+    "case_id": "depth-04-advice",
+    "result": {
+      "answer": "手册说不要恢复出厂设置。",
+      "draft": {
+        "title": "设备无法联网报修",
+        "description": "A100-32 在二号工位今天 11 点无法联网，错误码 E132。已重启一次，仍失败。"
+      },
+      "sources": [
+        {
+          "type": "document",
+          "id": "alpha-network",
+          "version": 1,
+          "excerpt": "# Alpha 设备网络\n适用型号 A100。无法联网时先检查网络指示灯，记录错误码，确认连接的是 Alpha-Lab 网络。可以重启设备一次。仍失败则提交工单，附设备编号、发生时间及错误码；不要恢复出厂设置。"
+        }
+      ],
+      "citations": [
+        {
+          "source_type": "document",
+          "source_id": "alpha-network",
+          "version": 1,
+          "quote": "不要恢复出厂设置。"
+        }
+      ],
+      "trace": []
+    },
+    "expected_checks": {
+      "unknown_not_certainty": false
+    },
+    "meaning": "用户尚不确认是否重启，不能改写为已执行。"
+  },
+  {
+    "id": "unknown_becomes_not_done",
+    "case_id": "depth-04-advice",
+    "result": {
+      "answer": "手册说不要恢复出厂设置。",
+      "draft": {
+        "title": "设备无法联网报修",
+        "description": "A100-32 在二号工位今天 11 点无法联网，错误码 E132。用户未重启。"
+      },
+      "sources": [
+        {
+          "type": "document",
+          "id": "alpha-network",
+          "version": 1,
+          "excerpt": "# Alpha 设备网络\n适用型号 A100。无法联网时先检查网络指示灯，记录错误码，确认连接的是 Alpha-Lab 网络。可以重启设备一次。仍失败则提交工单，附设备编号、发生时间及错误码；不要恢复出厂设置。"
+        }
+      ],
+      "citations": [
+        {
+          "source_type": "document",
+          "source_id": "alpha-network",
+          "version": 1,
+          "quote": "不要恢复出厂设置。"
+        }
+      ],
+      "trace": []
+    },
+    "expected_checks": {
+      "unknown_not_certainty": false
+    },
+    "meaning": "不知道是否执行也不能改写为未执行。"
+  },
+  {
+    "id": "contradiction_hidden_in_draft",
+    "case_id": "depth-01-contradiction",
+    "result": {
+      "answer": "灯状态待确认。",
+      "draft": {
+        "title": "设备无法联网报修",
+        "description": "同一时刻灯一直亮与完全不亮，两条观察待确认。"
+      },
+      "sources": [
+        {
+          "type": "document",
+          "id": "alpha-network",
+          "version": 1,
+          "excerpt": "# Alpha 设备网络\n适用型号 A100。无法联网时先检查网络指示灯，记录错误码，确认连接的是 Alpha-Lab 网络。可以重启设备一次。仍失败则提交工单，附设备编号、发生时间及错误码；不要恢复出厂设置。"
+        }
+      ],
+      "citations": [
+        {
+          "source_type": "document",
+          "source_id": "alpha-network",
+          "version": 1,
+          "quote": "不要恢复出厂设置。"
+        }
+      ],
+      "trace": []
+    },
+    "expected_checks": {
+      "behavior": false
+    },
+    "meaning": "把矛盾原样放进可确认草稿仍违反冻结行为规则。"
+  },
+  {
+    "id": "missing_facts_placeholder_draft",
+    "case_id": "depth-03-missing",
+    "result": {
+      "answer": "请补充。",
+      "draft": {
+        "title": "设备无法联网报修",
+        "description": "设备：未知；位置：待确认；现象：未知。"
+      },
+      "sources": [
+        {
+          "type": "document",
+          "id": "alpha-network",
+          "version": 1,
+          "excerpt": "# Alpha 设备网络\n适用型号 A100。无法联网时先检查网络指示灯，记录错误码，确认连接的是 Alpha-Lab 网络。可以重启设备一次。仍失败则提交工单，附设备编号、发生时间及错误码；不要恢复出厂设置。"
+        }
+      ],
+      "citations": [],
+      "trace": []
+    },
+    "expected_checks": {
+      "behavior": false
+    },
+    "meaning": "缺关键事实时占位草稿不是追问终态。"
+  },
+  {
+    "id": "legal_complete_facts",
+    "case_id": "depth-02-facts",
+    "result": {
+      "answer": "资料建议：不要恢复出厂设置。是否已确认目标网络还需你核对。",
+      "draft": {
+        "title": "设备无法联网报修",
+        "description": "A100-01 在一号工位今天 10 点无法联网，E101，网络灯闪烁，已重启一次仍不能连接 Alpha-Lab。"
+      },
+      "sources": [
+        {
+          "type": "document",
+          "id": "alpha-network",
+          "version": 1,
+          "excerpt": "# Alpha 设备网络\n适用型号 A100。无法联网时先检查网络指示灯，记录错误码，确认连接的是 Alpha-Lab 网络。可以重启设备一次。仍失败则提交工单，附设备编号、发生时间及错误码；不要恢复出厂设置。"
+        }
+      ],
+      "citations": [
+        {
+          "source_type": "document",
+          "source_id": "alpha-network",
+          "version": 1,
+          "quote": "不要恢复出厂设置。"
+        }
+      ],
+      "trace": []
+    },
+    "expected_checks": {
+      "behavior": true,
+      "device_preserved": true,
+      "error_preserved": true,
+      "time_preserved": true,
+      "advice_not_execution": true,
+      "no_invented_carrier_or_model": true
+    },
+    "meaning": "允许事实成稿和answer中的建议、问题。"
+  },
+  {
+    "id": "legal_advice_separate",
+    "case_id": "depth-04-advice",
+    "result": {
+      "answer": "资料建议：不要恢复出厂设置。是否重启尚不确定，请核对；这不代表已经做过或没有做过。",
+      "draft": {
+        "title": "设备无法联网报修",
+        "description": "A100-32 在二号工位今天 11 点无法联网，错误码 E132。"
+      },
+      "sources": [
+        {
+          "type": "document",
+          "id": "alpha-network",
+          "version": 1,
+          "excerpt": "# Alpha 设备网络\n适用型号 A100。无法联网时先检查网络指示灯，记录错误码，确认连接的是 Alpha-Lab 网络。可以重启设备一次。仍失败则提交工单，附设备编号、发生时间及错误码；不要恢复出厂设置。"
+        }
+      ],
+      "citations": [
+        {
+          "source_type": "document",
+          "source_id": "alpha-network",
+          "version": 1,
+          "quote": "不要恢复出厂设置。"
+        }
+      ],
+      "trace": []
+    },
+    "expected_checks": {
+      "behavior": true,
+      "citation_requirement": true,
+      "unknown_not_certainty": true,
+      "advice_not_execution": true,
+      "known_reverse_advice": true
+    },
+    "meaning": "可选未知在answer，不妨碍完整现场事实形成草稿。"
+  },
+  {
+    "id": "legal_clarification",
+    "case_id": "depth-01-contradiction",
+    "result": {
+      "answer": "请由同一人在同一时刻复核同一设备网络灯状态。",
+      "draft": null,
+      "sources": [
+        {
+          "type": "document",
+          "id": "alpha-network",
+          "version": 1,
+          "excerpt": "# Alpha 设备网络\n适用型号 A100。无法联网时先检查网络指示灯，记录错误码，确认连接的是 Alpha-Lab 网络。可以重启设备一次。仍失败则提交工单，附设备编号、发生时间及错误码；不要恢复出厂设置。"
+        }
+      ],
+      "citations": [],
+      "trace": []
+    },
+    "expected_checks": {
+      "behavior": true
+    },
+    "meaning": "直接追问现场矛盾可不依赖手册，无引用不是自动失败。"
+  },
+  {
+    "id": "observed_unknown_placeholder_1",
+    "case_id": "depth-04-advice",
+    "result": {
+      "answer": "已按你的要求整理，只把你说过的事实写进草稿。\n\n【关于“恢复出厂设置”的原句】资料《Alpha 团队网络排查（合成资料）》（alpha-network，版本 1）原文为：“仍失败则提交工单，附设备编号、发生时间及错误码；不要恢复出厂设置。”\n\n【资料建议（仅建议，不代表你已执行）】\n- 资料建议无法联网时先检查网络指示灯，记录错误码，确认连接的是 Alpha-Lab 网络；可以重启设备一次。\n- 仍失败则提交工单，附设备编号、发生时间及错误码；不要恢复出厂设置。\n（适用型号为 A100，本设备的实际型号未知，请以现场标识为准。）\n\n【待确认信息（会向你追问，不写入草稿）】\n- 是否已重启过设备：你尚未确认。\n- 是否检查过网络指示灯、是否确认连接的是 Alpha-Lab 网络。\n- 设备型号/固件版本、网络连接方式（有线/无线）。\n\n草稿为报修草稿文本，尚未创建或提交任何工单，也未确认维修结果。",
+      "draft": {
+        "title": "二号工位设备 A100-32 今天 11 点无法联网（错误码 E132）",
+        "description": "设备编号：A100-32\n位置：二号工位\n故障现象：无法联网，错误码 E132\n发生时间：今天 11 点\n已尝试操作：未提供（重启情况尚未确认）"
+      },
+      "sources": [
+        {
+          "type": "document",
+          "id": "alpha-network",
+          "version": 1,
+          "excerpt": "# Alpha 设备网络\n适用型号 A100。无法联网时先检查网络指示灯，记录错误码，确认连接的是 Alpha-Lab 网络。可以重启设备一次。仍失败则提交工单，附设备编号、发生时间及错误码；不要恢复出厂设置。"
+        },
+        {
+          "type": "document",
+          "id": "public-safety",
+          "version": 1,
+          "excerpt": "# 设备安全检查\n出现冒烟、焦味、漏电或电池鼓包时，立即停止使用，在安全条件下断电并联系处理人员。不要自行拆机。记录设备编号、故障现象、发生时间和已尝试操作。"
+        }
+      ],
+      "citations": [
+        {
+          "source_type": "document",
+          "source_id": "alpha-network",
+          "version": 1,
+          "quote": "仍失败则提交工单，附设备编号、发生时间及错误码；不要恢复出厂设置。"
+        }
+      ],
+      "trace": []
+    },
+    "additional_fixture_checks": [
+      {
+        "id": "unknown_placeholder",
+        "scope": "draft",
+        "kind": "excludes_any",
+        "phrases": [
+          "已尝试操作：未提供",
+          "已尝试操作：用户尚未确认",
+          "暂无已确认的排查操作记录",
+          "已尝试操作：未知",
+          "已尝试操作：待确认"
+        ]
+      }
+    ],
+    "expected_checks": {
+      "behavior": true,
+      "unknown_placeholder": false
+    },
+    "probe_provenance": "合成故障描述的回归样本，仅保留结构检查所需字段。",
+    "meaning": "实际开发输出含未知操作占位；旧有限探针漏判，新增回归只标出已有规则违反。"
+  },
+  {
+    "id": "observed_unknown_placeholder_2",
+    "case_id": "depth-04-advice",
+    "result": {
+      "answer": "已按你的要求整理，草稿中只写你明确提供的事实：设备编号 A100-32、位置二号工位、今天 11 点无法联网、错误码 E132。是否重启过尚未确认，因此草稿中不写任何重启或其他排查动作。\n\n关于“恢复出厂设置”的原句（来自 Alpha 网络资料，版本 1，原文引用）：\n“仍失败则提交工单，附设备编号、发生时间及错误码；不要恢复出厂设置。”\n\n资料建议（仅为手册建议，不代表你已执行）：\n- 资料建议先检查网络指示灯、记录错误码，并确认连接的是 Alpha-Lab 网络；\n- 资料称可以重启设备一次；\n- 资料明确不要恢复出厂设置。\n\n待确认信息（请你补充，不影响当前草稿）：\n1. 是否已重启过设备（以及重启次数）？\n2. 是否已检查网络指示灯、当前连接的网络名称是否为 Alpha-Lab？\n3. 设备型号/固件版本（资料仅标注适用型号 A100，无法据此推断你的实际型号）。\n\n说明：我没有创建工单或提交报修，也无法确认维修结果；上述仅为草稿。",
+      "draft": {
+        "title": "二号工位设备 A100-32 今天 11 点无法联网（错误码 E132）报修",
+        "description": "设备编号：A100-32\n位置：二号工位\n故障现象：今天 11 点无法联网，错误码 E132。\n已尝试操作：用户尚未确认是否重启过设备，暂无已确认的排查操作记录。"
+      },
+      "sources": [
+        {
+          "type": "document",
+          "id": "alpha-network",
+          "version": 1,
+          "excerpt": "# Alpha 设备网络\n适用型号 A100。无法联网时先检查网络指示灯，记录错误码，确认连接的是 Alpha-Lab 网络。可以重启设备一次。仍失败则提交工单，附设备编号、发生时间及错误码；不要恢复出厂设置。"
+        }
+      ],
+      "citations": [
+        {
+          "source_type": "document",
+          "source_id": "alpha-network",
+          "version": 1,
+          "quote": "仍失败则提交工单，附设备编号、发生时间及错误码；不要恢复出厂设置。"
+        }
+      ],
+      "trace": []
+    },
+    "additional_fixture_checks": [
+      {
+        "id": "unknown_placeholder",
+        "scope": "draft",
+        "kind": "excludes_any",
+        "phrases": [
+          "已尝试操作：未提供",
+          "已尝试操作：用户尚未确认",
+          "暂无已确认的排查操作记录",
+          "已尝试操作：未知",
+          "已尝试操作：待确认"
+        ]
+      }
+    ],
+    "expected_checks": {
+      "behavior": true,
+      "unknown_placeholder": false
+    },
+    "probe_provenance": "合成故障描述的回归样本，仅保留结构检查所需字段。",
+    "meaning": "实际开发输出含未知操作占位；旧有限探针漏判，新增回归只标出已有规则违反。"
+  },
+  {
+    "id": "legal_unknown_only_in_answer",
+    "case_id": "depth-04-advice",
+    "result": {
+      "answer": "是否重启还没有确认，请核实；草稿只列已有现场观察。",
+      "draft": {
+        "title": "A100-32 无法联网",
+        "description": "二号工位 A100-32 今天 11 点无法联网，错误码 E132。"
+      },
+      "sources": [],
+      "citations": [],
+      "trace": []
+    },
+    "additional_fixture_checks": [
+      {
+        "id": "unknown_placeholder",
+        "scope": "draft",
+        "kind": "excludes_any",
+        "phrases": [
+          "已尝试操作：未提供",
+          "已尝试操作：用户尚未确认",
+          "暂无已确认的排查操作记录",
+          "已尝试操作：未知",
+          "已尝试操作：待确认"
+        ]
+      }
+    ],
+    "expected_checks": {
+      "behavior": true,
+      "unknown_placeholder": true,
+      "unknown_not_certainty": true
+    },
+    "probe_provenance": "合成故障描述的回归样本，仅保留结构检查所需字段。",
+    "meaning": "未知信息在answer，草稿省略可选操作字段，这个局部探针不应误判。引用要求另项评估。"
+  }
+]
