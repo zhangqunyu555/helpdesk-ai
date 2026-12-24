@@ -170,3 +170,48 @@ def test_minute_stats_keep_empty_minutes_errors_and_late_requests():
     assert result[-1]["p95_ms"] == 14
     assert per_minute([*windows, *windows])[-1]["round"] == 2
     assert not per_minute([{"window_s": 30, "rows": []}])
+
+
+def test_high_rate_sweep_retains_time_and_request_bounds(monkeypatch):
+    import sys
+    from pathlib import Path
+
+    monkeypatch.syspath_prepend(str(Path(__file__).parents[1] / "scripts"))
+    from scripts import benchmark
+
+    launched = []
+    monkeypatch.setattr(benchmark, "run", launched.append)
+
+    def invoke(*rates, seconds=30, repeat=3):
+        monkeypatch.setattr(
+            sys,
+            "argv",
+            [
+                "benchmark.py",
+                "--output",
+                "example",
+                "--seconds",
+                str(seconds),
+                "--repeat",
+                str(repeat),
+                "--rates",
+                *map(str, rates),
+            ],
+        )
+        benchmark.main()
+
+    invoke(40, seconds=1800, repeat=1)
+    invoke(400, 600, 800)
+    assert [item.rates for item in launched] == [[40], [400, 600, 800]]
+    for rates, seconds, repeat in (
+        ([800], 60, 1),
+        ([850], 30, 1),
+        ([400, 600, 800], 30, 5),
+        ([800, 800], 30, 1),
+        ([0], 30, 1),
+        ([799], 30, 1),
+    ):
+        with pytest.raises(SystemExit) as err:
+            invoke(*rates, seconds=seconds, repeat=repeat)
+        assert err.value.code == 2
+    assert len(launched) == 2

@@ -127,7 +127,9 @@ def test_pilot_windows_are_read_from_results_not_fabricated_from_folder_name():
         pilot_layout({**trial, "burst-4": {"window_s": 0}})
 
 
-@pytest.mark.parametrize("label", ["pair-standard", "soak-40", "gateway-peak"])
+@pytest.mark.parametrize(
+    "label", ["pair-standard", "soak-40", "gateway-peak", "gateway-stress"]
+)
 def test_sustained_and_peak_comparisons_require_the_same_window_and_sampler(label):
     from scripts.recheck_evidence import validate_pairs
 

@@ -271,7 +271,13 @@ def main():
         "--before", action="store_true", help="Use the pinned pre-change tree from Git"
     )
     cli.add_argument("--scale", choices=list(SIZES), default="standard")
-    cli.add_argument("--rates", nargs="+", type=int, default=[10, 40, 100])
+    cli.add_argument(
+        "--rates",
+        nargs="+",
+        type=int,
+        default=[10, 40, 100],
+        help="Requests/s. Above 200, use at most 30 s and 200,000 timed requests in total.",
+    )
     cli.add_argument("--seconds", type=int, default=30)
     cli.add_argument(
         "--gateway",
@@ -291,12 +297,16 @@ def main():
         not 5 <= opts.seconds <= 1800
         or len(set(opts.rates)) != len(opts.rates)
         or any(
-            rate * opts.seconds % 50 or rate <= 0 or rate > 200 for rate in opts.rates
+            rate * opts.seconds % 50 or rate <= 0 or rate > 800 for rate in opts.rates
         )
     ):
         cli.error(
-            "Choose distinct rates 1–200, 5–1800 seconds and multiples of 50 requests"
+            "Choose distinct rates 1–800, 5–1800 seconds and multiples of 50 requests"
         )
+    if max(opts.rates) > 200 and (
+        opts.seconds > 30 or sum(opts.rates) * opts.seconds * opts.repeat > 200_000
+    ):
+        cli.error("Above 200 requests/s use at most 30 s and 200,000 timed requests")
     if opts.sample_resources and opts.seconds < 30:
         cli.error("Resource sampling requires a window of at least 30 seconds")
     run(opts)
