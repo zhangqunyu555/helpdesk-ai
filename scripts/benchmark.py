@@ -5,6 +5,7 @@ import asyncio
 import hashlib
 import json
 import platform
+import shutil
 import subprocess
 import tarfile
 import tempfile
@@ -16,7 +17,7 @@ from pathlib import Path
 import httpx
 from benchmarks.fixtures import SIZES, audit, login, seed, verify_summary
 from benchmarks.load import CLIENTS, burst, join_timings, measure, mix
-from stack_check import ROOT, api_url, stack
+from stack_check import ROOT, api_url, gateway_url, stack
 
 BASE = "d6ca8018c43c60fb4c20bef03f0272a566659404"
 
@@ -42,6 +43,14 @@ def project(before):
             elif path.is_file():
                 path.chmod(0o755 if path.stat().st_mode & 0o100 else 0o644)
         yield folder
+
+
+def add_gateway(root):
+    # Supply the identical ingress for archived and current code. Only copy into
+    # the disposable, already-unpacked baseline, never the developer checkout.
+    if root != ROOT:
+        for name in ("compose.ha.yaml", "deploy/haproxy.cfg"):
+            shutil.copy2(ROOT / name, root / name)
 
 
 def identity(root, before):
@@ -73,6 +82,9 @@ def identity(root, before):
         "application_files": hashes(root, source),
         "harness": hashes(ROOT, harness),
         "client_python": platform.python_version(),
+        "ingress_files": hashes(
+            ROOT, [ROOT / "compose.ha.yaml", ROOT / "deploy/haproxy.cfg"]
+        ),
         "client_httpx": httpx.__version__,
         "docker": subprocess.check_output(
             [
@@ -117,7 +129,10 @@ def run(opts):
             f.write("\n")
 
     with project(opts.before) as root:
+        if opts.gateway:
+            add_gateway(root)
         data = {
+            "gateway": opts.gateway,
             "started": datetime.now(UTC).isoformat(),
             **identity(root, opts.before),
             "scale": opts.scale,
@@ -132,8 +147,12 @@ def run(opts):
             "seed": 42,
         }
         save(data, "manifest")
-        with stack(root, opts.replicas) as (compose, _):
-            urls = [api_url(compose, i + 1) for i in range(opts.replicas)]
+        with stack(root, opts.replicas, gateway=opts.gateway) as (compose, _):
+            urls = (
+                [gateway_url(compose)]
+                if opts.gateway
+                else [api_url(compose, i + 1) for i in range(opts.replicas)]
+            )
             print("Seeding isolated MySQL", SIZES[opts.scale], flush=True)
             started = time.monotonic()
             pw = seed(compose, opts.scale)
@@ -170,7 +189,6 @@ def run(opts):
                 value = asyncio.run(phase(urls, tokens, tasks, duration))
                 logs = compose(
                     "logs",
-                    "--no-log-prefix",
                     "--no-color",
                     "--tail",
                     str(len(value["rows"]) + 500),
@@ -238,6 +256,11 @@ def main():
     cli.add_argument("--scale", choices=list(SIZES), default="standard")
     cli.add_argument("--rates", nargs="+", type=int, default=[10, 40, 100])
     cli.add_argument("--seconds", type=int, default=30)
+    cli.add_argument(
+        "--gateway",
+        action="store_true",
+        help="Measure through the health-checked HAProxy ingress",
+    )
     cli.add_argument("--replicas", type=int, choices=[1, 2], default=1)
     cli.add_argument("--repeat", type=int, choices=range(1, 6), default=1)
     cli.add_argument("--output", type=Path, required=True, help="New local directory")

@@ -1,0 +1,29 @@
+# Layer over compose.yaml. The gateway is the only host-facing service.
+services:
+  api:
+    ports: !reset []
+    deploy:
+      replicas: 2
+  gateway:
+    image: haproxy:3.2-alpine@sha256:b0277d2d1dd31051fc74fe5f81b3ed1c9df10046b43a5ec3cf7eb3ce1e7a7d62
+    restart: unless-stopped
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: [no-new-privileges:true]
+    volumes:
+      - ./deploy/haproxy.cfg:/usr/local/etc/haproxy/haproxy.cfg:ro
+    ports:
+      - "127.0.0.1:${DESK_PORT:-8080}:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD","wget","-q","-O","/dev/null","http://127.0.0.1:8080/health"]
+      interval: 5s
+      timeout: 4s
+      retries: 8
+    logging:
+      driver: json-file
+      options:
+        max-size: "5m"
+        max-file: "2"

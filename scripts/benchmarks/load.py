@@ -4,6 +4,7 @@ import asyncio
 import json
 import math
 import random
+import re
 import time
 from collections import Counter
 from dataclasses import dataclass
@@ -88,6 +89,9 @@ def join_timings(rows, logs):
     """Correlate sanitized timings after a window. Never store raw container logs."""
     clients = {row["request_id"]: row for row in rows if row.get("request_id")}
     for line in logs.splitlines():
+        match = re.match(r"^\s*(?:\S+-)?api-(\d+)\s*\|\s*", line)
+        if match:
+            line = line[match.end() :]
         try:
             data = json.loads(line)
         except ValueError:
@@ -104,6 +108,8 @@ def join_timings(rows, logs):
             and math.isfinite(duration)
         ):
             request["server_ms"] = duration
+            if match:
+                request["backend"] = int(match[1])
     paired = [r for r in rows if "server_ms" in r]
     return {
         "paired": len(paired),

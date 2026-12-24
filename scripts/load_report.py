@@ -47,6 +47,9 @@ def combine(windows):
             route: stats([r for r in rows if r["route"] == route])
             for route in sorted({r["route"] for r in rows})
         },
+        "backend_counts": dict(
+            Counter(str(r["backend"]) for r in rows if "backend" in r)
+        ),
         "nodes": {
             str(node): stats([r for r in rows if r.get("node") == node])
             for node in sorted({r.get("node", 0) for r in rows})

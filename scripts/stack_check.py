@@ -21,7 +21,7 @@ from init_env import ROOT, generate, write
 
 
 @contextmanager
-def stack(root=ROOT, replicas=1):
+def stack(root=ROOT, replicas=1, *, gateway=False):
     # Keep caller credentials, provider settings and the user's .env out of this drill.
     project = "deskcheck" + secrets.token_hex(6)
     env = {
@@ -43,6 +43,7 @@ def stack(root=ROOT, replicas=1):
                     project,
                     "-f",
                     str(root / "compose.yaml"),
+                    *(["-f", str(root / "compose.ha.yaml")] if gateway else []),
                     "--env-file",
                     str(secret_file),
                     *args,
@@ -101,6 +102,13 @@ def eventually(probe, timeout=60):
             pass
         time.sleep(0.4)
     raise TimeoutError("Service did not reach expected state")
+
+
+def gateway_url(compose):
+    host = compose("port", "gateway", "8080")
+    if not host.startswith("127.0.0.1:") or not host.split(":")[1].isdigit():
+        raise RuntimeError("Expected a private loopback gateway")
+    return "http://" + host
 
 
 def api_url(compose, index=1):

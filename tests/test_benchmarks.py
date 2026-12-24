@@ -130,3 +130,15 @@ def test_comparison_pools_raw_samples_and_rejects_an_incomplete_run():
     left["rows"].pop()
     with pytest.raises(ValueError):
         combine([left, right])
+
+
+def test_gateway_records_backend_replica_not_just_the_single_port():
+    from scripts.benchmarks.load import join_timings
+
+    rows = [
+        {"request_id": "f1", "status": 200, "ms": 1.2},
+        {"request_id": "f2", "status": 409, "ms": 0.9},
+    ]
+    logs = 'api-1  | {"request_id":"f1","status":200,"duration_ms":1.0}\napi-2  | {"request_id":"f2","status":409,"duration_ms":0.8}'
+    assert join_timings(rows, logs)["paired"] == 2
+    assert [r["backend"] for r in rows] == [1, 2]
