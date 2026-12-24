@@ -57,13 +57,36 @@ SUSPICIOUS = re.compile(
 
 
 def _action_required(message):
-    return bool(re.search("手册|查资料|原文|原句|引用|操作指引|查证|资料依据", message))
+    return bool(
+        re.search(
+            "手册|查资料|原文|原句|引用|操作指引|查证|资料依据|出处|取证项|只读一下",
+            message,
+        )
+    )
+
+
+DECLINED_READ = re.compile(
+    r"(?:不要|别|不用|无需|不必|禁止|不许|先不|不)"
+    r"(?:再|替我|帮我|给我|去|主动|继续|自动){0,3}"
+    r"(?:检索|搜索|查阅|查询|阅读|查看|引用|翻阅|查找|调用|查|搜|翻|读)"
+    r"(?:任何|一下|相关|这份|那份|维修|设备|内部){0,2}(?:文件|手册|资料|指南|知识库|文档|原文|依据)"
+)
+
+
+def _manual_policy(turns):
+    # A device or site supplied later doesn't silently lift an earlier restriction.
+    for part in reversed(turns):
+        if DECLINED_READ.search(part):
+            return False
+        if _action_required(part):
+            return True
+    return None
 
 
 def _only_read(message):
     return bool(
         re.search(
-            r"(?:只|仅)(?:想|要|需|是|希望|用|看|查|提供|返回|给出){0,4}(?:手册|原文|原句|资料|查阅|知识库)|"
+            r"(?:只|仅)(?:想|要|需|是|希望|用|看|查|提供|返回|给出){0,4}(?:手册|原文|原句|资料|查阅|知识库|出处|读一下)|"
             r"(?:别|不要|不想|不用|无需|不必|不许|禁止|先不|不)(?:帮我|生成|创建|新建|写|做|拟|提交|修改){0,2}(?:报修|起草|草稿|工单|建单)",
             message,
         )
@@ -74,10 +97,73 @@ def _literal(span, material):
     return bool(span and any(span in part for part in material))
 
 
+DEVICE_CODE = re.compile(
+    r"(?<![A-Za-z0-9-])[A-Za-z]{1,8}-?[0-9]{2,7}(?:-?[A-Za-z0-9]+)?(?![A-Za-z0-9-])"
+)
+
+
+def _align_device(plan, message, existing):
+    # A planner can append an inferred category after an exact equipment code.
+    # Never accept a substring of a longer identifier or supply an absent code.
+    codes = set(DEVICE_CODE.findall(plan.device))
+    if not codes:
+        return plan
+    material = [message]
+    if existing:
+        material.extend([existing["title"], existing["description"]])
+    seen = {code for part in material for code in DEVICE_CODE.findall(part)}
+    if not codes <= seen:
+        return plan.model_copy(update={"device": ""})
+    for code in codes:
+        if any(
+            re.search(
+                r"(?:不是|并非|不再是|排除)\s*" + re.escape(code) + r"(?![A-Za-z0-9-])",
+                part,
+            )
+            for part in material
+        ):
+            return plan.model_copy(update={"device": ""})
+    if len(codes) != 1:
+        return plan
+    code = next(iter(codes))
+    if re.fullmatch(r"(?:E|ERR)\d+", code, re.IGNORECASE):
+        fault = (
+            r"(?:报(?:错|警)?|错误码|故障码|告警码)\s*[:：]?\s*"
+            + re.escape(code)
+            + r"(?![A-Za-z0-9-])"
+        )
+        if not re.search(fault, message):
+            return plan
+        # For a literal "site asset reports fault", a planner may place the
+        # asset in the site and the fault in the device. Do not guess from an
+        # unrelated room number, from a manual or from earlier draft text.
+        parts = plan.site.rsplit(maxsplit=1)
+        if (
+            len(parts) == 2
+            and DEVICE_CODE.fullmatch(parts[1])
+            and not re.fullmatch(r"(?:E|ERR)\d+", parts[1], re.IGNORECASE)
+            and re.search(re.escape(plan.site) + r"\s*" + fault, message)
+            and sum(1 for fact in DEVICE_CODE.findall(message) if fact != code) == 1
+        ):
+            return plan.model_copy(update={"site": parts[0], "device": parts[1]})
+        return plan.model_copy(update={"device": ""})
+    if plan.device.startswith(code) and not _literal(plan.device, material):
+        return plan.model_copy(update={"device": code})
+    return plan
+
+
 UNKNOWN = {
     "device": r"(?:不知道|不确定|不清楚|无法确认|没法确定).{0,6}哪一?台",
-    "site": r"(?:位置|地点|区域|现场|地址)[^，。！？；,;!?\n]{0,5}(?:没确定|未知|未定|不知|不清楚|不确定|待确认|未确定|没问到)",
-    "symptom": r"(?:现象|症状|问题|表现|情况|故障)[^，。！？；,;!?\n]{0,6}(?:没问到|未知|不清楚|没确认|不了解)",
+    "site": (
+        r"(?:位置|地点|区域|现场|地址)[^，。！？；,;!?\n]{0,5}(?:没确定|未知|未定|不知|不清楚|不确定|待确认|未确定|没问到)"
+        r"|(?:位置|地点|地址|在哪[儿里])\s*[?？：:]?\s*(?:我|还|先|得|要|需|等){0,5}(?:问问|确认一下|再问|核实一下)"
+    ),
+    "symptom": (
+        r"(?:现象|症状|问题|表现|情况|故障)[^，。！？；,;!?\n]{0,6}(?:没问到|未知|不清楚|没确认|不了解)"
+        r"|(?:现象|症状|问题|表现|故障)(?:我|还|现在|暂时|目前|也){0,4}(?:说不清|说不上|不知道|不确定|没弄清)"
+        r"|(?:不清楚|没弄清|不知道)(?:到底|具体|是){0,3}什么(?:问题|情况|故障|现象)"
+        r"|(?:什么现象|哪[里儿]不对|什么问题)\s*[?？：:]?\s*(?:还|得|要|需){0,3}等"
+    ),
 }
 
 
@@ -290,13 +376,20 @@ async def reply(
     search, get_ticket = tools
     turns = turns or [message]
     latest = turns[-1]
+    ids = list(dict.fromkeys(TICKET_ID.findall(latest.lower())))
+    manual = _manual_policy(turns)
+    read_only_request = _only_read(latest)
     if re.search(
-        r"(?:取消|撤销|撤回|终止|停止)(?:本次|这次|这条)?(?:操作|请求|报修|起草|生成)|"
+        r"(?:取消|撤销|撤回|终止|停止)(?:本次|这次|这条)?(?:操作|请求|报修|起草|生成|查询|检索|查看)|"
+        r"什么都(?:不要|别|不用)做|"
         r"(?:不要|别|不必|禁止|不许|无需|不用)(?:再|帮我)?(?:打开|查阅?|查询|检索|提取|读取|查看)(?:这张|该|那张)?工单",
         latest,
-    ) or (_only_read(latest) and not _action_required(latest) and "工单" not in latest):
+    ) or (
+        read_only_request
+        and (not _action_required(latest) or manual is False)
+        and not ("工单" in latest and ids)
+    ):
         return _withdrawn(trace)
-    ids = list(dict.fromkeys(TICKET_ID.findall(latest.lower())))
     if "工单" in latest and ids:
         if len(ids) > 1:
             return {
@@ -332,7 +425,16 @@ async def reply(
     plan = await _ask(model, Plan, rules, data, budget, trace, transcript)
     if plan.action == "cancel":
         return _withdrawn(trace)
-    read_only = _only_read(latest) or plan.action == "manual"
+    if plan.action == "manual" and manual is False:
+        return _withdrawn(trace)
+    report_only = (
+        not manual
+        and re.search("报修|检修|维修单|起草|草稿", latest)
+        and any(re.search(pattern, latest) for pattern in UNKNOWN.values())
+    )
+    read_only = read_only_request or (plan.action == "manual" and not report_only)
+    if not read_only:
+        plan = _align_device(plan, message, existing)
     issues = [] if read_only else _blockers(plan, message, existing, turns)
     trace.append(
         {
@@ -343,7 +445,7 @@ async def reply(
     )
     if issues:
         return {"answer": "请补充以下信息。", "blocking_issues": issues}
-    need_lookup = bool(read_only or plan.lookup or _action_required(message))
+    need_lookup = manual is not False and bool(read_only or plan.lookup or manual)
     refs = (
         await _evidence(message, search, model, budget, trace, transcript)
         if need_lookup

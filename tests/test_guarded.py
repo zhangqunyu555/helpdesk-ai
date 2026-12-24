@@ -280,3 +280,158 @@ def test_summary_exposes_location_before_source_text_and_preserves_user_input(de
     assert len(body.splitlines()) >= 2
     very_long = MESSAGE + "甲" * (8000 - len(MESSAGE))
     assert ask(desk, Script(PLAN), very_long)["draft"]["description"] == very_long
+
+
+@pytest.mark.parametrize(
+    "uncertain",
+    ["什么现象暂时说不上来", "具体故障描述不清楚", "症状还不知道", "没弄清是什么问题"],
+)
+def test_an_explicit_unknown_is_not_a_symptom_even_if_extracted_verbatim(
+    desk, uncertain
+):
+    plan = {**PLAN, "symptom": uncertain, "lookup": True}
+    result = ask(desk, Script(plan), f"会议室的 X33 想报修，{uncertain}。")
+    assert not result["draft"]
+    assert any("现象" in issue for issue in result["blocking_issues"])
+    assert not result["metrics"]["tool_calls"]
+
+
+def test_real_observation_in_later_turn_replaces_uncertainty_about_the_symptom(desk):
+    from helpdesk.memory import MemoryUse
+
+    first = ask(
+        desk,
+        Script({**PLAN, "symptom": "暂时说不清"}),
+        "会议室的 X33 需要报修，故障现象暂时说不清。",
+        memory=MemoryUse(keep_revision="empty"),
+    )
+    assert first["blocking_issues"] and not first["draft"]
+    resumed = ask(
+        desk,
+        Script(PLAN),
+        "现在看到它频繁断网，原因还说不上来。",
+        memory=MemoryUse(resume_revision=first["memory"]["context_revision"]),
+    )
+    assert "频繁断网" in resumed["draft"]["title"]
+
+
+@pytest.mark.parametrize("decline", ["不要查资料", "别引用手册", "不用帮我检索知识库"])
+def test_report_can_be_prepared_without_a_declined_lookup(desk, decline):
+    model = Script({**PLAN, "lookup": True})
+    result = ask(desk, model, MESSAGE + "错误码 E222。" + decline + "。")
+    assert result["draft"] and result["metrics"]["tool_calls"] == 0
+    assert not result["citations"] and not result["sources"]
+
+
+def test_declined_read_binds_while_resuming_context(desk):
+    from helpdesk.memory import MemoryUse
+
+    first = ask(
+        desk,
+        Script({**PLAN, "site": "", "missing": ["site"], "lookup": True}),
+        "X33 频繁断网，E222。帮我报修并查手册，地点还没确定。",
+        memory=MemoryUse(keep_revision="empty"),
+    )
+    resumed = ask(
+        desk,
+        Script({**PLAN, "lookup": True}),
+        "地点是会议室。只要草稿，先别查手册。",
+        memory=MemoryUse(resume_revision=first["memory"]["context_revision"]),
+    )
+    assert resumed["draft"] and not resumed["metrics"]["tool_calls"]
+
+
+def test_declining_both_reads_and_draft_never_runs_a_tool(desk):
+    model = Script({**PLAN, "action": "manual", "lookup": True})
+    result = ask(desk, model, "会议室的 X33 报 E222。别查手册，也不要生成工单。")
+    assert not result["draft"] and not result["sources"]
+    assert not result["metrics"]["tool_calls"]
+
+
+def test_pausing_a_ticket_with_no_other_task_does_not_request_documents(desk):
+    model = Script({**PLAN, "lookup": True})
+    result = ask(desk, model, "会议室的 X33 频繁断网。暂缓，别做工单，回我收到就行。")
+    assert not result["draft"] and not result["sources"]
+    assert not result["metrics"]["tool_calls"] and not model.calls
+
+
+def test_physical_label_position_does_not_resolve_an_explicit_location_question(desk):
+    model = Script({**PLAN, "site": "机器底部"})
+    result = ask(
+        desk, model, "频繁断网，地点？我还得问问。机器底部写着 X33。帮我报修。"
+    )
+    assert not result["draft"] and any("地点" in i for i in result["blocking_issues"])
+
+
+@pytest.mark.parametrize(
+    "request_text", ["E222 取证项？只读一下。", "查 E222，只看出处。"]
+)
+def test_read_only_request_never_requires_incident_fields(desk, request_text):
+    model = Script(
+        {**PLAN, "action": "clarify", "missing": ["device", "site", "symptom"]}
+    )
+    reply = ask(desk, model, request_text)
+    assert not reply["draft"] and reply["citations"] and not reply["blocking_issues"]
+
+
+def test_unknown_observation_does_not_become_a_manual_task(desk):
+    model = Script({**PLAN, "action": "manual", "symptom": "哪儿不对", "lookup": True})
+    result = ask(desk, model, "会议室 X33 需要检修，哪儿不对？得等同事告诉我。")
+    assert any("现象" in issue for issue in result["blocking_issues"])
+    assert not result["sources"] and not result["metrics"]["tool_calls"]
+
+
+def test_equipment_code_is_enough_but_only_if_model_and_user_share_it(desk):
+    noisy = Script({**PLAN, "device": "X33 复印机"})
+    result = ask(desk, noisy, MESSAGE)
+    assert result["draft"]["title"].startswith("X33")
+    assert "复印机" not in str(result["draft"])
+    for device in ("Y33 复印机", "X33 和 Y33", "X330"):
+        invalid = ask(desk, Script({**PLAN, "device": device}), MESSAGE)
+        assert not invalid["draft"]
+
+
+def test_explicit_read_only_request_can_still_get_a_quote_without_a_ticket(desk):
+    model = Script(PLAN)
+    result = ask(desk, model, "只查手册 E222 的原文，不要创建工单。")
+    assert result["citations"] and not result["draft"]
+
+
+@pytest.mark.parametrize("actual", ["X330", "ZAX33", "X33-A2"])
+def test_partial_device_code_is_not_literal_user_evidence(desk, actual):
+    invalid = ask(desk, Script(PLAN), MESSAGE.replace("X33", actual))
+    assert not invalid["draft"]
+
+
+def test_declared_fault_code_cannot_become_the_equipment_identifier(desk):
+    model = Script({**PLAN, "device": "E222"})
+    incomplete = ask(desk, model, "会议室频繁断网，错误码 E222。先写草稿。")
+    assert incomplete["blocking_issues"] and not incomplete["draft"]
+
+    swapped = Script({**PLAN, "device": "e222", "site": "会议室 X33"})
+    reply = ask(desk, swapped, "会议室 X33 报 e222，频繁断网，请拟单。")
+    assert reply["draft"]["title"].startswith("X33")
+    assert reply["draft"]["description"].splitlines()[0] == "设备 X33 · 地点 会议室"
+
+    # A location can also have an alphanumeric identifier. Do not guess.
+    bad = Script({**PLAN, "device": "E222", "site": "会议室 B207"})
+    ambiguous = ask(desk, bad, "会议室 B207 里有一台机器频繁断网，错误码 E222。报修。")
+    assert not ambiguous["draft"]
+
+
+@pytest.mark.parametrize(
+    "stop", ["先撤回查询", "算了，什么都别做", "不要再读取这张工单"]
+)
+def test_withdrawal_also_blocks_the_shortcut_for_ticket_ids(desk, stop):
+    ticket_id = "b" * 32
+    r = ask(desk, Script(), f"看工单 {ticket_id}。{stop}。")
+    assert not r["sources"] and not r["draft"] and not r["metrics"]["tool_calls"]
+
+
+def test_explicitly_rejected_device_cannot_be_restored_from_a_guess(desk):
+    r = ask(
+        desk,
+        Script({**PLAN, "device": "X33 打印机"}),
+        "会议室频繁断网，需要报修。设备不是 X33，是别的机器。",
+    )
+    assert not r["draft"] and r["blocking_issues"]
