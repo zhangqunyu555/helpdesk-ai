@@ -8,6 +8,8 @@ import sys
 import time
 from contextlib import ExitStack, contextmanager
 from pathlib import Path
+from tempfile import TemporaryDirectory
+from xml.etree import ElementTree
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -113,11 +115,30 @@ def main():
     args = cli.parse_args()
     with dependencies() as urls:
         scopes = [] if args.all else ["tests/integration"]
-        return subprocess.call(
-            [sys.executable, "-m", "pytest", "-q", "-rs", *scopes],
-            cwd=ROOT,
-            env={**os.environ, **urls},
-        )
+        with TemporaryDirectory(prefix="desk-results-") as folder:
+            report = Path(folder) / "suite.xml"
+            result = subprocess.call(
+                [
+                    sys.executable,
+                    "-m",
+                    "pytest",
+                    "-q",
+                    "-rs",
+                    "--junitxml",
+                    str(report),
+                    *scopes,
+                ],
+                cwd=ROOT,
+                env={**os.environ, **urls},
+            )
+            if result:
+                return result
+            suite = ElementTree.parse(report)
+            if not suite.findall(".//testcase") or suite.findall(".//skipped"):
+                raise SystemExit(
+                    "Integration run is incomplete. Refusing to pass an empty or skipped suite."
+                )
+            return 0
 
 
 if __name__ == "__main__":
