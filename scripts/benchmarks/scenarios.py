@@ -422,7 +422,25 @@ def tickets():
             }
 
 
+def noise(count):
+    for i in range(count):
+        part = ("网络", "显示", "打印", "录音", "存储", "读卡", "标签", "输入")[i % 8]
+        yield {
+            "id": f"other-{i:05d}",
+            "team_id": "alpha" if i % 3 else "beta",
+            "version": 1,
+            "is_current": True,
+            "title": f"{part}巡检日志 Z{i + 10000}",
+            "text": f"{part}设备 Z{i + 10000} 的日常检查。保留现场编号与巡检记录，登记本月维护批次。",
+        }
+
+
 def cases(split):
+    if split == "transfer":
+        from .transfer import cases as transfer_cases
+
+        return list(transfer_cases())
+
     if split == "challenge":
         from .challenge import variants
 

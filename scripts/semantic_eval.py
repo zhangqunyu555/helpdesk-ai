@@ -19,19 +19,6 @@ from helpdesk.embeddings import BGE, Index, build, pages
 from helpdesk.schema import documents
 
 
-def noise(count):
-    for i in range(count):
-        part = ("网络", "显示", "打印", "录音", "存储", "读卡", "标签", "输入")[i % 8]
-        yield {
-            "id": f"other-{i:05d}",
-            "team_id": "alpha" if i % 3 else "beta",
-            "version": 1,
-            "is_current": True,
-            "title": f"{part}巡检日志 Z{i + 10000}",
-            "text": f"{part}设备 Z{i + 10000} 的日常检查。保留现场编号与巡检记录，登记本月维护批次。",
-        }
-
-
 def summarize(rows):
     return {
         "samples": len(rows),
@@ -58,7 +45,7 @@ def run(args):
     ):
         if args.extra:
             with store.engine.begin() as db:
-                db.execute(insert(documents), list(noise(args.extra)))
+                db.execute(insert(documents), list(scenarios.noise(args.extra)))
                 manual_index.rebuild(db)
         started = time.perf_counter()
         folder = Path(temp) / "vectors"

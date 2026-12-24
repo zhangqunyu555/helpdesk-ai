@@ -59,7 +59,7 @@ def manifest(root, opts, cases):
 
 
 @contextmanager
-def fixtures():
+def fixtures(*, transfer=False):
     from helpdesk.store import Store, documents, drafts, tickets, users
 
     with tempfile.TemporaryDirectory(prefix="field-eval-") as folder:
@@ -86,6 +86,10 @@ def fixtures():
                     ],
                 )
                 db.execute(insert(documents), list(scenarios.manuals()))
+                if transfer:
+                    from benchmarks.transfer import manuals as additional_manuals
+
+                    db.execute(insert(documents), list(additional_manuals()))
                 db.execute(insert(tickets), records)
                 if "manual_postings" in documents.metadata.tables:
                     from helpdesk.manual_index import rebuild
@@ -142,7 +146,7 @@ async def run(opts, root):
         write(cohort, out / "cases.json")
     os.environ.update(AI_MODE="fake", PYTHON_DOTENV_DISABLED="1")
     with (
-        fixtures() as store,
+        fixtures(transfer=opts.split == "transfer") as store,
         meter(opts.port) if opts.port else nullcontext([]) as calls,
         (out / "rows.jsonl").open("a") as log,
     ):
@@ -243,7 +247,9 @@ async def run(opts, root):
 def main():
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("--before", action="store_true")
-    cli.add_argument("--split", choices=["dev", "holdout", "challenge"], default="dev")
+    cli.add_argument(
+        "--split", choices=["dev", "holdout", "challenge", "transfer"], default="dev"
+    )
     cli.add_argument(
         "--port",
         type=int,
